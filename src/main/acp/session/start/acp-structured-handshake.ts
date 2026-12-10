@@ -85,16 +85,18 @@ export async function initializeAcpStructuredSession(
   const initialized = await connection.initialize()
   assertStarting()
   observeAcpForkSupport(spec.agent, initialized)
-  const sessionMetaRefused = Boolean(
-    launch.sessionMeta && launch.takesSessionMeta && !launch.takesSessionMeta(initialized)
+  const sessionInstructionsRefused = Boolean(
+    (launch.sessionMeta || launch.systemPrompt) &&
+    launch.takesSessionInstructions &&
+    !launch.takesSessionInstructions(initialized)
   )
-  if (sessionMetaRefused && !launch.sessionMetaOptional) {
+  if (sessionInstructionsRefused && !launch.sessionInstructionsOptional) {
     const version = initialized.agentInfo?.version
     throw new Error(
       `${agentName}${version ? ` ${version}` : ''} cannot take this chat's standing instructions, so it did not start`
     )
   }
-  const sessionMeta = sessionMetaRefused ? undefined : launch.sessionMeta
+  const sessionMeta = sessionInstructionsRefused ? undefined : launch.sessionMeta
   options.adoptInitialize(initialized)
   const meta = await spec.resolveSessionMeta?.({ initialized, cwd, env, signal: input.signal })
   assertStarting()
@@ -160,7 +162,7 @@ export async function initializeAcpStructuredSession(
                 ...acpSessionStartMeta(
                   spec,
                   meta,
-                  sessionMetaRefused ? undefined : launch.resumeSessionMeta
+                  sessionInstructionsRefused ? undefined : launch.resumeSessionMeta
                 ),
                 ...setup
               },
@@ -203,6 +205,7 @@ export async function initializeAcpStructuredSession(
         {
           cwd: launch.cwd,
           mcpServers: launch.mcpServers ?? [],
+          systemPrompt: sessionInstructionsRefused ? undefined : launch.systemPrompt,
           ...acpSessionStartMeta(spec, meta, sessionMeta),
           ...setup
         },
