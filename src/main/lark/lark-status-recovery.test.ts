@@ -159,6 +159,34 @@ describe('Lark connector status recovery through real FakeLarkServer and RPC wir
     return res.value?.apps.find((a) => a.appId === appId)
   }
 
+  it('does not save an active app when the selected platform rejects its long connection', async () => {
+    server.registerApp({
+      appId: APP_NEW,
+      appSecret: SECRET_V2,
+      botOpenId: 'ou_bot_new',
+      botName: 'New bot',
+      activateStatus: 2,
+      chats: []
+    })
+    const connect = () =>
+      callMethod(
+        'bots.lark.connectManual',
+        { botId: 'bot-maya', region: 'lark', appId: APP_NEW, appSecret: SECRET_V2 },
+        ctx
+      )
+    server.endpointOverrides.push({ code: 1000040345 }, { code: 1 })
+    expect(await connect()).toEqual({
+      ok: true,
+      value: { status: 'auth_error', error: 'invalid_credentials' }
+    })
+    expect(await connect()).toEqual({
+      ok: true,
+      value: { status: 'auth_error', error: 'endpoint_unverified' }
+    })
+    expect(await store.getApp(APP_NEW)).toBeNull()
+    expect(bots[0]?.larkApps?.map(({ appId }) => appId)).toEqual([APP_OLD])
+  })
+
   it('classifies WS auth errors (1000040345) vs non-auth failures (code 1), refuses App ID/region changes on update, and reconnects on secret rotation', async () => {
     await host.start()
     await server.waitForClient(APP_OLD)

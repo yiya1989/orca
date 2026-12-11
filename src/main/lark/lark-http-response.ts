@@ -21,6 +21,17 @@ export const asLarkString = (value: unknown): string | undefined =>
 export const asLarkNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
+export const LARK_BOT_INFO_PATH = '/open-apis/bot/v3/info'
+
+export function parseLarkBotInfo(raw: LarkRawRecord) {
+  const bot = asLarkRecord(raw.bot) ?? asLarkRecord(asLarkRecord(raw.data)?.bot) ?? raw
+  return {
+    openId: asLarkString(bot.open_id) ?? '',
+    appName: asLarkString(bot.app_name) ?? '',
+    activateStatus: asLarkNumber(bot.activate_status) ?? 0
+  }
+}
+
 export function parseResetSeconds(headers: Headers): number | null {
   const raw = headers.get('x-ogw-ratelimit-reset') ?? headers.get('retry-after')
   const parsed = raw ? Number(raw) : Number.NaN

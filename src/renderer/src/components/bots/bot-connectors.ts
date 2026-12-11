@@ -20,6 +20,7 @@ import { useBotLark } from '@/lib/bot-lark-state'
 import { useBotLinear } from '@/lib/bot-linear-state'
 import { imessageState } from '@/lib/bot-imessage-state'
 import { useBotTelegram } from '@/lib/bot-telegram-state'
+import { useBotFeishu } from '@/lib/bot-lark-management'
 import {
   botDiscordServers,
   botLarkApps,
@@ -45,6 +46,7 @@ export type BotConnector = {
     | 'discord'
     | 'telegram'
     | 'lark'
+    | 'feishu'
     | 'google'
     | 'linear'
     | 'github'
@@ -179,6 +181,7 @@ export function useBotConnectorState(bot: Bot): {
       ]
     : BOT_CONNECTORS
   const accountAvailable = useBotConnectorAvailable(bot.hostId)
+  const feishu = useBotFeishu(bot)
   const webhooks = useWebhooksConnector(bot)
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
@@ -192,11 +195,15 @@ export function useBotConnectorState(bot: Bot): {
     available: (connector) =>
       connector.id === 'webhooks'
         ? webhooks !== null
-        : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
+        : connector.id === 'feishu'
+          ? feishu?.ok === true
+          : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
     added: (connector) =>
       connector.id === 'webhooks'
         ? webhooks === 'added'
-        : connectorAdded(bot, connector.id, supported ? linkedId : null)
+        : connector.id === 'feishu'
+          ? feishu?.ok === true && feishu.connections.length > 0
+          : connectorAdded(bot, connector.id, supported ? linkedId : null)
   }
 }
 

@@ -24,7 +24,7 @@ import {
   readEndedChatTurnOpener
 } from './external-conversation-turn-opener'
 import { journalTurnAnsweredMessages } from '../../shared/agent-session/journal/journal-turn-answered-messages'
-import { typedOnAnotherDevice } from '../bots/bot-typed-in-orca'
+import { personSendsOf, typedInOrcaByOwner, typedOnAnotherDevice } from '../bots/bot-typed-in-orca'
 
 // A chat's ended turn, read from its journal as of the turn's end.
 
@@ -52,6 +52,8 @@ export type EndedChatTurn = {
   /** The turn answered a message besides its opener (a steer, a joined bot request): no one asker. */
   turnAnsweredOthers?: boolean
   turnHasLocalSteer?: true
+  ownerTypedOpener?: true
+  feishuProseAllowed?: true
   /** A paired device Orca can't place as the owner typed a message the turn answered (its opener,
    *  or a steer the provider took into it): the turn is never the owner's. */
   typedByAnother?: true
@@ -180,6 +182,8 @@ function outboxTurn(
   | 'turnToolsRan'
   | 'turnAnsweredOthers'
   | 'turnHasLocalSteer'
+  | 'ownerTypedOpener'
+  | 'feishuProseAllowed'
   | 'typedByAnother'
   | 'supersededEmpty'
   | 'nonLiveMessageIds'
@@ -224,12 +228,44 @@ function outboxTurn(
     turnBotProse: botProse,
     turnToolsRan: toolsRan,
     turnAnsweredOthers: answered.length > 1,
+    ...(feishuOnlyInputs(answered) ? { feishuProseAllowed: true as const } : {}),
     ...(hasLocalSteer ? { turnHasLocalSteer: true as const } : {}),
+    ...(opener && typedInOrcaByOwner(opener, personSendsOf(fullJournal.submissions))
+      ? { ownerTypedOpener: true as const }
+      : {}),
     ...(answered.some(typedOnAnotherDevice) ? { typedByAnother: true as const } : {}),
     ...(supersededEmpty && supersededEmpty.size > 0 ? { supersededEmpty } : {}),
     ...(nonLiveMessageIds && nonLiveMessageIds.size > 0 ? { nonLiveMessageIds } : {}),
     ...(startedMessageIds && startedMessageIds.size > 0 ? { startedMessageIds } : {})
   }
+}
+
+/** Mixed or unattributed turns may contain private text. Fail closed on cold recovery too. */
+export function feishuOnlyInputs(answered: readonly AgentJournalRenderItem[]): boolean {
+  const opener = answered[0]?.body
+  const route =
+    opener?.kind === 'message'
+      ? (opener.connectorDelivery ?? opener.connectorClaim?.origin[0])?.conversation
+      : undefined
+  return (
+    route?.source === 'feishu' &&
+    answered.every(({ body }) => {
+      if (body.kind !== 'message' || body.from || body.automationRun) {
+        return false
+      }
+      const stamps = [
+        ...(body.connectorDelivery ? [body.connectorDelivery] : []),
+        ...(body.connectorClaim?.origin ?? [])
+      ]
+      return (
+        stamps.length > 0 &&
+        stamps.every(
+          ({ conversation }) =>
+            conversation.source === 'feishu' && conversation.externalId === route.externalId
+        )
+      )
+    })
+  )
 }
 
 /** The message that opened a turn, read from its own rows; undefined when they can't be read. */

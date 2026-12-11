@@ -406,18 +406,21 @@ describe('LarkCredentialStore', () => {
       expect(stored?.ownerOpenId).toBe('ou_owner_ada')
       expect(stored?.ownerName).toBe('Ada Lovelace')
 
-      // Changing ownerOpenId on reconnect drops the stale ownerName while keeping tenantName.
-      await saveAndConnectLarkApp(service, updateBotRecord, {
-        botId: 'bot-scout',
-        appId: 'cli_reconnect_0001',
-        appSecret: 'sec_rotated_2',
-        region: 'lark',
-        ownerOpenId: 'ou_owner_other'
-      })
+      // Reconnect cannot replace the confirmed owner or overwrite its credentials.
+      await expect(
+        saveAndConnectLarkApp(service, updateBotRecord, {
+          botId: 'bot-scout',
+          appId: 'cli_reconnect_0001',
+          appSecret: 'sec_rotated_2',
+          region: 'lark',
+          ownerOpenId: 'ou_owner_other'
+        })
+      ).rejects.toThrow('owner_mismatch')
       const storedChangedOwner = await service.credentialStore.getApp('cli_reconnect_0001')
       expect(storedChangedOwner?.tenantName).toBe('Northstar Labs')
-      expect(storedChangedOwner?.ownerOpenId).toBe('ou_owner_other')
-      expect(storedChangedOwner?.ownerName).toBeUndefined()
+      expect(storedChangedOwner?.ownerOpenId).toBe('ou_owner_ada')
+      expect(storedChangedOwner?.ownerName).toBe('Ada Lovelace')
+      expect(storedChangedOwner?.appSecret).toBe('sec_rotated')
     } finally {
       service.stop()
       await new Promise<void>((resolve) => server.close(() => resolve()))

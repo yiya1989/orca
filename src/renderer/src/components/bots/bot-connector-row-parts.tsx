@@ -65,16 +65,6 @@ export function ConnectorStatus(props: {
 
 /** A row's ⋯ menu: adding access first, then the connector's own page, Remove (or Disconnect) last. */
 export type BotConnectorActions = {
-  /** Extra connector-specific actions placed at the top of the menu. */
-  extra?:
-    | readonly {
-        key: string
-        label: string
-        icon: React.ReactNode
-        onClick: () => void
-        disabled?: boolean
-      }[]
-    | null
   /** Which of the owner's accounts the bot uses, e.g. Google's; opens the row's menu popover. */
   accounts?: { label: string; onClick: () => void } | null
   /** More access on the connected account: GitHub repositories or organizations, or another workspace. */
@@ -83,10 +73,26 @@ export type BotConnectorActions = {
   addAccount?: { label: string; onClick: () => void } | null
   link?: { label: string; onClick: () => void } | null
   /** Something the connector offers but doesn't need, e.g. newer permissions, or reading it again. */
-  update?: { label: string; onClick: () => void } | null
+  update?: { label: string; onClick: () => void; icon?: React.ReactNode } | null
   /** Ends something under way, e.g. a setup run. */
   stop?: { label: string; onClick: () => void } | null
-  remove?: { label: string; onSelect: () => void; disabled?: boolean } | null
+  extra?:
+    | readonly {
+        key?: string
+        label: string
+        onClick?: () => void
+        onSelect?: () => void
+        disabled?: boolean
+        destructive?: boolean
+        icon?: React.ReactNode
+      }[]
+    | null
+  remove?: {
+    label: string
+    onSelect: () => void
+    disabled?: boolean
+    icon?: React.ReactNode
+  } | null
 }
 
 /** A popover a menu item opens, anchored to the ⋯ button; `content` is its PopoverContent. */
@@ -127,9 +133,8 @@ export function BotConnectorMenu({
     }
     wasOpen.current = popoverOpen
   }, [popoverOpen])
-  const { accounts, add, addAccount, extra, link, update, stop, remove } = actions
-  const hasExtra = Boolean(extra && extra.length > 0)
-  if (!accounts && !add && !addAccount && !hasExtra && !link && !update && !stop && !remove) {
+  const { accounts, add, addAccount, link, update, stop, extra, remove } = actions
+  if (!accounts && !add && !addAccount && !link && !update && !stop && !extra?.length && !remove) {
     return null
   }
   const trigger = (
@@ -155,6 +160,8 @@ export function BotConnectorMenu({
       {popover ? <PopoverAnchor asChild>{trigger}</PopoverAnchor> : trigger}
       <DropdownMenuContent
         align="end"
+        density={extra?.length ? 'comfortable' : 'default'}
+        className={extra?.length ? 'w-72' : undefined}
         onCloseAutoFocus={(event) => {
           // The popover the item opens takes focus; handing it back to ⋯ would close it.
           if (openingPopover.current) {
@@ -163,19 +170,6 @@ export function BotConnectorMenu({
           }
         }}
       >
-        {hasExtra ? (
-          <>
-            {extra!.map((item) => (
-              <DropdownMenuItem key={item.key} disabled={item.disabled} onSelect={item.onClick}>
-                {item.icon}
-                {item.label}
-              </DropdownMenuItem>
-            ))}
-            {accounts || add || addAccount || link || update || stop ? (
-              <DropdownMenuSeparator />
-            ) : null}
-          </>
-        ) : null}
         {accounts ? (
           <DropdownMenuItem
             onSelect={() => {
@@ -200,14 +194,20 @@ export function BotConnectorMenu({
           </DropdownMenuItem>
         ) : null}
         {link ? (
-          <DropdownMenuItem onSelect={link.onClick}>
+          <DropdownMenuItem
+            className={extra?.length ? 'min-h-9' : undefined}
+            onSelect={link.onClick}
+          >
             <ExternalLink />
             {link.label}
           </DropdownMenuItem>
         ) : null}
         {update ? (
-          <DropdownMenuItem onSelect={update.onClick}>
-            <RefreshCw />
+          <DropdownMenuItem
+            className={extra?.length ? 'min-h-9' : undefined}
+            onSelect={update.onClick}
+          >
+            {update.icon ?? <RefreshCw />}
             {update.label}
           </DropdownMenuItem>
         ) : null}
@@ -217,16 +217,36 @@ export function BotConnectorMenu({
             {stop.label}
           </DropdownMenuItem>
         ) : null}
-        {(accounts || add || addAccount || hasExtra || link || update || stop) && remove ? (
+        {extra?.length && (accounts || add || addAccount || link || update || stop) ? (
+          <DropdownMenuSeparator />
+        ) : null}
+        {extra?.map((action) => (
+          <React.Fragment key={action.key ?? action.label}>
+            {action.destructive ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem
+              className="min-h-9"
+              variant={action.destructive ? 'destructive' : 'default'}
+              disabled={action.disabled}
+              onSelect={action.onSelect ?? action.onClick}
+            >
+              {action.icon}
+              {action.label}
+            </DropdownMenuItem>
+          </React.Fragment>
+        ))}
+        {(accounts || add || addAccount || link || update || stop || extra?.length) &&
+        remove &&
+        !extra?.at(-1)?.destructive ? (
           <DropdownMenuSeparator />
         ) : null}
         {remove ? (
           <DropdownMenuItem
+            className={extra?.length ? 'min-h-9' : undefined}
             variant="destructive"
             disabled={remove.disabled}
             onSelect={remove.onSelect}
           >
-            <Unplug />
+            {remove.icon ?? <Unplug />}
             {remove.label}
           </DropdownMenuItem>
         ) : null}

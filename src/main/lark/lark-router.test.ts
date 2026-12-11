@@ -179,7 +179,7 @@ describe('LarkRouter', () => {
       chatId: 'oc_dm',
       chatType: 'p2p',
       msgType: 'text',
-      content: JSON.stringify({ text: 'pair 123456' }),
+      content: JSON.stringify({ text: 'Orca pair 123456' }),
       senderOpenId: 'ou_attacker',
       senderType: 'user',
       mentions: []
@@ -196,7 +196,7 @@ describe('LarkRouter', () => {
         chatId: 'oc_dm',
         chatType: 'p2p',
         msgType: 'text',
-        content: JSON.stringify({ text: `pair 00000${i}` }),
+        content: JSON.stringify({ text: `Orca pair 00000${i}` }),
         senderOpenId: 'ou_guesser',
         senderType: 'user',
         mentions: []
@@ -208,7 +208,7 @@ describe('LarkRouter', () => {
       chatId: 'oc_dm',
       chatType: 'p2p',
       msgType: 'text',
-      content: JSON.stringify({ text: 'pair 654321' }),
+      content: JSON.stringify({ text: 'Orca pair 654321' }),
       senderOpenId: 'ou_guesser',
       senderType: 'user',
       mentions: []
@@ -225,7 +225,7 @@ describe('LarkRouter', () => {
         chatId: 'oc_dm',
         chatType: 'p2p',
         msgType: 'text',
-        content: JSON.stringify({ text: 'pair 111111' }),
+        content: JSON.stringify({ text: 'Orca pair 111111' }),
         senderOpenId: `ou_guesser_${Math.floor(i / 4)}`,
         senderType: 'user',
         mentions: []
@@ -237,7 +237,7 @@ describe('LarkRouter', () => {
       chatId: 'oc_dm',
       chatType: 'p2p',
       msgType: 'text',
-      content: JSON.stringify({ text: 'pair 987654' }),
+      content: JSON.stringify({ text: 'Orca pair 987654' }),
       senderOpenId: 'ou_real_owner',
       senderType: 'user',
       mentions: []
@@ -253,14 +253,14 @@ describe('LarkRouter', () => {
       chatId: 'oc_dm',
       chatType: 'p2p',
       msgType: 'text',
-      content: JSON.stringify({ text: 'pair 445566' }),
+      content: JSON.stringify({ text: 'Orca pair 445566' }),
       senderOpenId: 'ou_owner_ada',
       senderType: 'user',
       mentions: []
     })
     expect(valid.paired).toEqual([{ appId: APP_A, ownerOpenId: 'ou_owner_ada' }])
 
-    // 5) Only the shown `pair <code>` command pairs: a bare code is an ordinary message.
+    // Only the shown command pairs; a bare code never confirms an installation.
     const bare = setup([makeApp({ appId: APP_A, ownerOpenId: undefined })])
     bare.router.setPairingCode(APP_A, '778899')
     await bare.router.handleMessage({
@@ -411,5 +411,54 @@ describe('LarkRouter', () => {
     expect(routed[0]!.teammateContext).toEqual([
       { userId: 'ou_teammate_lin', text: 'staging deploy finished at 10:05' }
     ])
+  })
+
+  it('gates QR-discovered owners until their exact pairing command and then delegates independent routing', async () => {
+    const app = makeApp({ ownerConfirmed: false })
+    const stateStore = new LarkStateStore(':memory:')
+    stores.push(stateStore)
+    const bot = makeTestBot({ id: app.botId })
+    const received: string[] = []
+    const router = new LarkRouter({
+      stateStore,
+      getApp: () => app,
+      getBot: () => bot,
+      onAuthorizedMessage: async () => {
+        throw new Error('native main-chat route must not run')
+      },
+      onEnhancedMessage: async (_app, event) => {
+        received.push(event.messageId)
+      },
+      sendNotice: async () => undefined,
+      onOwnerPaired: async () => {
+        app.ownerConfirmed = true
+      }
+    })
+    router.setPairingCode(app.appId, '264495')
+    const event = {
+      appId: app.appId,
+      messageId: 'om_before',
+      chatId: 'oc_dm',
+      chatType: 'p2p',
+      msgType: 'text',
+      content: JSON.stringify({ text: "Summarize today's deploy" }),
+      senderOpenId: app.ownerOpenId!,
+      senderType: 'user',
+      mentions: []
+    }
+    await router.handleMessage(event)
+    await router.handleMessage({
+      ...event,
+      senderOpenId: 'ou_attacker',
+      content: JSON.stringify({ text: 'Orca pair 264495' })
+    })
+    expect(app.ownerConfirmed).toBe(false)
+    expect(received).toEqual([])
+    expect(router.getActivePairingCode(app.appId)).toBe('264495')
+    await router.handleMessage({ ...event, content: JSON.stringify({ text: 'Orca pair 264495' }) })
+    expect(app.ownerConfirmed).toBe(true)
+    expect(received).toEqual([])
+    await router.handleMessage({ ...event, messageId: 'om_after' })
+    expect(received).toEqual(['om_after'])
   })
 })

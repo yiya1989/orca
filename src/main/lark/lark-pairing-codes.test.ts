@@ -5,7 +5,7 @@ const APP = 'cli_a1b2c3d4e5f60001'
 const HOUR_MS = 60 * 60 * 1_000
 
 function wrongGuess(code: string): string {
-  return `pair ${code === '100000' ? '100001' : '100000'}`
+  return `Orca pair ${code === '100000' ? '100001' : '100000'}`
 }
 
 describe('LarkPairingCodeBook', () => {
@@ -53,19 +53,29 @@ describe('LarkPairingCodeBook', () => {
     expect(book.getActive(APP)).toBeUndefined()
     const second = book.ensure(APP) ?? ''
     expect(second).not.toBe('')
-    expect(book.consumeMatch(APP, 'ou_guesser', `pair ${second}`, false)).toBe(false)
-    expect(book.consumeMatch(APP, 'ou_owner', `pair ${second}`, false)).toBe(true)
+    expect(book.consumeMatch(APP, 'ou_guesser', `Orca pair ${second}`, false)).toBe(false)
+    expect(book.consumeMatch(APP, 'ou_owner', `Orca pair ${second}`, false)).toBe(true)
   })
 
   it('never counts ordinary messages, so the owner cannot lock themselves out of a shown code', () => {
     const book = new LarkPairingCodeBook(() => 1_700_000_000_000)
     const code = book.ensure(APP) ?? ''
-    for (const text of ['hi', 'test', 'are you there?', code, '123456', 'pair me', 'pair']) {
+    for (const text of [
+      'hi',
+      'test',
+      'are you there?',
+      code,
+      '123456',
+      'pair me',
+      'pair',
+      `pair ${code}`,
+      `orca pair ${code}`
+    ]) {
       for (let i = 0; i < 5; i += 1) {
         expect(book.consumeMatch(APP, 'ou_owner', text, false)).toBe(false)
       }
     }
     expect(book.getActive(APP)).toBe(code)
-    expect(book.consumeMatch(APP, 'ou_owner', `pair ${code}`, false)).toBe(true)
+    expect(book.consumeMatch(APP, 'ou_owner', `Orca pair ${code}`, false)).toBe(true)
   })
 })

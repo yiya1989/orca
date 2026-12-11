@@ -142,6 +142,7 @@ export const BOT_LARK_METHODS = [
             (id, u) => ctx.runtime.bots.update(id, u),
             {
               ...params,
+              verifyManualEndpoint: true,
               ...(!host && existingApp
                 ? {
                     ownerOpenId: existingApp.ownerOpenId,
@@ -152,15 +153,7 @@ export const BOT_LARK_METHODS = [
             },
             recovery
           )
-          if (res.status === 'auth_error') {
-            return ok(res)
-          }
-          return res.status === 'pairing_needed' && res.pairingCode
-            ? ok({ status: 'pairing_needed', app: res.app, pairingCode: res.pairingCode })
-            : ok({
-                status: res.status === 'pairing_needed' ? 'connected' : res.status,
-                app: res.app
-              })
+          return ok(res)
         } catch (error) {
           return fail(error instanceof Error ? error.message : 'connect_failed')
         }
@@ -181,7 +174,7 @@ export const BOT_LARK_METHODS = [
         ctx,
         async (host) => {
           const cred = await host.credentialStore.getApp(appId)
-          if (!cred?.ownerOpenId) {
+          if (!cred?.ownerOpenId || cred.ownerConfirmed === false) {
             return ok({ paired: false })
           }
           host.router.clearPairingCode(appId)

@@ -334,7 +334,7 @@ describe('local connector host lifecycle & recovery edge cases', () => {
           overwriteAndStart: async () => existingHost
         }
       )
-      expect(res.status).toBe('connected')
+      expect(res.status).toBe('pairing_needed')
       expect(await store.getApp(LARK_APP_ID)).toMatchObject({
         appSecret: 'sec_new_secret_2',
         ownerOpenId: 'ou_owner_maya'

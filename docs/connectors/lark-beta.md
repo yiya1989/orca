@@ -9,21 +9,21 @@
 ### Prerequisites
 
 - An Orca desktop or paired server build with local Feishu / Lark support (on by default; no Orca Cloud sign-in required).
-- A **Feishu (中国大陆)** account with the mobile app installed for QR scanning, or a **Lark (International)** account that can create a Custom App in the Lark Developer Console.
+- A Feishu or Lark account and its mobile app for QR scanning. Manual setup requires access to the selected platform’s developer console.
 - At least one group chat (for `@mention` and thread tests) and optionally a teammate to verify `Who can ask`.
 
 ### Setup
 
-Open **Connectors → Add → Feishu / Lark** and choose your region. Feishu sets up with a QR scan; Lark (International) sets up manually.
+Open **Connectors → Add → Feishu / Lark** and choose your region. Both platforms offer QR and manual setup.
 
-#### Feishu (中国大陆): QR scan
+#### QR setup
 
-1. Choose **Feishu (中国大陆)** and click **Show QR code**.
-2. Scan the QR code with the Feishu mobile app, or click **Open in browser**, and confirm app creation.
+1. Choose Feishu or Lark and click **Show QR code**.
+2. Scan with the selected platform’s mobile app, or click **Open in browser**, then choose an app or create one.
    - Orca requests group-message access (`im:message.group_msg`) at setup so threads can accept follow-up replies without repeating `@mention`. If your org requires admin approval, click **Copy admin approval link**, send it to an admin, and click **Check again** once approved.
 3. To use an app you create yourself instead, click **Set up manually** and follow the Lark steps below in the Feishu Developer Console.
 
-#### Lark (International): manual setup
+#### Manual setup
 
 1. Choose **Lark** and click **Set up manually**.
 2. Click **Open Lark Developer Console** and click **Create Custom App**, named after your Orca agent.
@@ -33,7 +33,7 @@ Open **Connectors → Add → Feishu / Lark** and choose your region. Feishu set
    2. **Add Events:** add `im.message.receive_v1` (Messenger tab → "Message received").
    3. **Callback configuration:** choose persistent connection, **Save**, then add `card.action.trigger`.
    4. **Version Management & Release:** create a version and publish.
-   5. Direct message the app in Lark. If Orca shows a `pair <code>` message, send exactly that message so Orca knows you own the app; the dialog switches to the connected screen once it arrives.
+   5. Direct message the app. Send the `Orca pair <code>` command displayed by Orca to verify ownership.
 
 ### Core Verification Checklist
 
@@ -68,12 +68,10 @@ Secrets (`App Secret`, tokens), message contents, usernames, and chat/org names 
 ### 扫码连接步骤
 
 1. 在 Orca 中打开 **Connectors → Add → Feishu / Lark**。
-2. 选择 **Feishu (中国大陆)**，点击 **Show QR code**。
+2. 选择飞书或 Lark，点击 **Show QR code**。
 3. 使用飞书手机端「扫一扫」扫描二维码（或点击 **Open in browser**）并确认创建专属应用。
    - 若企业开启了应用审核，可点击 **Copy admin approval link** 将审批链接发给管理员，审批完成后点击 **Check again**。
-4. 如需手动配置，可点击 **Set up manually**：在开发者后台创建自建应用、导入权限 JSON，将 `App ID` 与 `App Secret` 粘贴到 Orca 并点击 **Connect**；随后按弹窗中的 **Finish in Feishu** 步骤，以「长连接」方式订阅 `im.message.receive_v1` 与 `card.action.trigger`，发布版本，并在私聊中发送弹窗显示的 `pair <code>` 消息完成绑定。
-
-> Lark（国际版）目前仅支持上述手动配置，不提供扫码创建。
+4. 如需手动配置，可点击 **Set up manually**：在对应平台的开发者后台创建自建应用、导入权限 JSON，将 `App ID` 与 `App Secret` 粘贴到 Orca 并点击 **Connect**；随后按弹窗指引订阅长连接事件和卡片回调，发布版本，并在私聊中发送弹窗显示的 `Orca pair <code>` 命令完成绑定。
 
 ### 反馈问题与导出脱敏诊断信息
 

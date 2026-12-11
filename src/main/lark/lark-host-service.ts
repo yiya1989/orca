@@ -74,6 +74,8 @@ export class LarkHostService {
       stateStore: this.stateStore,
       getApp: (appId) => this.appsCache.get(appId) ?? null,
       getBot: (botId) => this.deps.getBots().find((b) => b.id === botId) ?? null,
+      onEnhancedMessage: deps.onEnhancedMessage,
+      onEnhancedCard: deps.onEnhancedCard,
       onAuthorizedMessage: (routed) => {
         void recheckLarkApproval(this, routed.app, {
           lastCheckedAt: this.approvalRecheckAt,
@@ -177,9 +179,10 @@ export class LarkHostService {
       return false
     }
     const { appId, appSecret, region } = credential
+    await this.deps.onBeforeAppConnect?.(credential)
     this.clearRetryTimer(appId)
     this.appsCache.set(appId, credential)
-    if (!credential.ownerOpenId) {
+    if (!credential.ownerOpenId || credential.ownerConfirmed === false) {
       this.router.ensurePairingCode(appId)
     }
     const baseUrl = this.deps.domainOverride
@@ -262,7 +265,9 @@ export class LarkHostService {
         ...(wsFailureReason ? { wsFailureReason } : {}),
         wsHistory: this.wsManager.getConnectionHistory(meta.appId),
         apiErrors: this.clients.get(meta.appId)?.lastErrors() ?? [],
-        ...(!meta.ownerOpenId ? { pairingCode: this.router.ensurePairingCode(meta.appId) } : {}),
+        ...(!meta.ownerOpenId || meta.ownerConfirmed === false
+          ? { pairingCode: this.router.ensurePairingCode(meta.appId) }
+          : {}),
         ...(last !== undefined ? { lastInboundMessageAt: last } : {})
       }
     })

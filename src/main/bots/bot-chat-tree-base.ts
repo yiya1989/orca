@@ -237,8 +237,9 @@ export function buildBotChatBase(
     }
   }
   for (const link of inputs.links) {
+    // Connectors without a separate tree mark show as side chats.
     const origin: BotChatOrigin =
-      link.source === 'slack' || link.source === 'github' || link.source === 'linear'
+      link.source === 'slack' || link.source === 'linear' || link.source === 'github'
         ? link.source
         : 'side'
     originBySessionId.set(rootOf(link.sessionId), {

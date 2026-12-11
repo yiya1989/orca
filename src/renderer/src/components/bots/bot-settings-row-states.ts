@@ -111,16 +111,20 @@ export function namesLine(names: readonly string[], intlLocale?: string): string
 }
 
 /** "Only you", "You and 4 others", "You and 4 others · 1 request". */
-export function whoCanAskValue(people: number, requests: number): string {
+export function whoCanAskValue(
+  people: number,
+  requests: number,
+  t: typeof translate = translate
+): string {
   const who =
     people > 0
-      ? translate('bots.settingsView.youAndOthers', 'You and {{count}} others', {
+      ? t('bots.settingsView.youAndOthers', 'You and {{count}} others', {
           count: people,
           defaultValue_one: 'You and {{count}} other'
         })
-      : translate('bots.settingsPage.onlyYou', 'Only you')
+      : t('bots.settingsPage.onlyYou', 'Only you')
   return requests > 0
-    ? `${who} · ${translate('settings.bots.connectorRequests', '{{count}} requests', {
+    ? `${who} · ${t('settings.bots.connectorRequests', '{{count}} requests', {
         count: requests,
         defaultValue_one: '{{count}} request'
       })}`

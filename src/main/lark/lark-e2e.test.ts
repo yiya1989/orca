@@ -617,7 +617,7 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
         chat_id: 'oc_dm_maya',
         chat_type: 'p2p',
         message_type: 'text',
-        content: JSON.stringify({ text: `pair ${beforePair.pairingCode}` })
+        content: JSON.stringify({ text: `Orca pair ${beforePair.pairingCode}` })
       }
     })
 

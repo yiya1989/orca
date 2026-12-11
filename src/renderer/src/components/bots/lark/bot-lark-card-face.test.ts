@@ -205,26 +205,26 @@ describe('larkCardFace', () => {
       status: { label: 'Disconnected, retrying', tone: 'neutral' }
     })
 
-    // An offline unpaired Lark app still shows Disconnected over the pair code.
+    // Pairing status survives a reconnect and even temporary absence of a code.
     expect(
-      larkCardFace(
-        { ...APP, ownerOpenId: undefined },
-        {
-          status: 'ready',
-          lark: {
-            apps: [
-              {
-                ...APP,
-                ownerOpenId: undefined,
-                botId: 'bot-scout',
-                wsState: 'disconnected',
-                pairingCode: '482913'
-              }
-            ]
-          }
+      larkCardFace(APP, {
+        status: 'ready',
+        lark: {
+          apps: [
+            {
+              ...APP,
+              ownerConfirmed: false,
+              botId: 'bot-scout',
+              wsState: 'failed',
+              wsFailureReason: 'other'
+            }
+          ]
         }
-      )
-    ).toMatchObject({ kind: 'disconnected', status: { label: 'Disconnected', tone: 'attention' } })
+      })
+    ).toMatchObject({
+      kind: 'pairing-needed',
+      status: { label: 'Pairing needed', tone: 'attention' }
+    })
 
     expect(
       larkCardFace(

@@ -18,7 +18,10 @@ import { capAnswer } from '../connector-cloud/connector-snapshot'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import { isQuietBotResult } from '../../shared/bot-quiet-result'
 import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-message'
-import type { EmptyTurnRetry } from './external-conversation-reply-empty-retry'
+import {
+  emptyReplyRowsCanRetry,
+  type EmptyTurnRetry
+} from './external-conversation-reply-empty-retry'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 
@@ -55,6 +58,8 @@ export type EndedTurnReplies = {
   left?: true
   /** How a retry of the turn is asked (retryAskerOf): absent when the turn gets none. */
   askedBy?: Pick<AgentJournalMessageItem, 'origin' | 'asker' | 'connectorConversation'>
+  /** Feishu sends prose only when every input answered by this turn belongs to the same route. */
+  feishuProseAllowed?: true
   /** Report turn (no outbox rows) cut by a usage limit: check the same pause path with no rows. */
   reportUsageLimit?: true
   /** Conversations with a live follow-up handed into this turn or a later turn already open. */
@@ -238,13 +243,11 @@ export function conversationReplyFill(
       (!turn.prose.trim() && (!turn.earlierProse?.trim() || isQuietBotResult(turn.earlierProse)))
     const acknowledgement = noAnswer && owed
     const alreadyAcknowledged = own.some((row) => directed.get(groupOf(row)) === true)
-    const retryable = own.every(
-      (row) => !superseded.has(connectorReplyConversationKey(row.account, row.conversation))
-    )
+    const nonFeishu = own.filter((row) => row.conversation.source !== 'feishu')
     if (
       !alreadyAcknowledged &&
-      retryable &&
-      (await retry?.hold(turn, own, acknowledgement, owed))
+      emptyReplyRowsCanRetry(nonFeishu, superseded) &&
+      (await retry?.hold(turn, nonFeishu, acknowledgement, owed))
     ) {
       return { covered, paused: false }
     }
@@ -327,7 +330,9 @@ export function conversationReplyFill(
         outcome,
         answerDeliveryId,
         turnItemId: turn.turnItemId,
-        ...(prose ? { prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) } : {}),
+        ...(prose && (row.conversation.source !== 'feishu' || turn.feishuProseAllowed)
+          ? { prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) }
+          : {}),
         ...(outcome === 'failed' && turn.failure ? { failure: turn.failure } : {}),
         ...(turn.links.length > 0 ? { links: turn.links } : {}),
         ...(outcome === 'answered' && turn.tookMs !== undefined ? { tookMs: turn.tookMs } : {}),

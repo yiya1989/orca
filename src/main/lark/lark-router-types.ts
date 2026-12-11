@@ -2,7 +2,11 @@
 import type { Bot } from '../../shared/bot-types'
 import type { LarkAppCredential } from './lark-credential-store'
 import type { LarkStateStore } from './lark-state-store'
-import type { LarkInboundMessageEvent } from './lark-ws-events'
+import type {
+  LarkInboundMessageEvent,
+  LarkCardActionEvent,
+  LarkCardActionResponse
+} from './lark-ws-events'
 
 export type LarkBufferedLine = { userId: string; name?: string; text: string }
 
@@ -34,6 +38,11 @@ export type LarkRouterDeps = {
   getApp: (appId: string) => LarkAppCredential | null
   getBot: (botId: string) => Bot | null
   onAuthorizedMessage: (routed: LarkRoutedMessage) => Promise<void>
+  onEnhancedMessage?: (app: LarkAppCredential, event: LarkInboundMessageEvent) => Promise<void>
+  onEnhancedCard?: (
+    app: LarkAppCredential,
+    event: LarkCardActionEvent
+  ) => Promise<LarkCardActionResponse>
   sendNotice: (
     app: LarkAppCredential,
     event: LarkInboundMessageEvent,

@@ -42,6 +42,8 @@ function useChatKindLabel({ origin, homeOf }: ChatKind): string {
     case 'side':
       return t('bots.chats.kindSide', 'Side chat')
   }
+  // A newer server may send an origin that this client does not know yet.
+  return t('bots.chats.kindSide', 'Side chat')
 }
 
 /** "Replying" or "Waiting for you" while the chat is live; null while idle. */
@@ -92,7 +94,8 @@ export function BotChatStatusSlot({
   const stopped = liveState === null && stop !== null
   const state = stopped ? usageLimitStopTip(t, stop) : liveState
   // Another person's Home Chat draws a house, as the viewer's own does.
-  const Icon = ORIGIN_ICONS[chat.homeOf ? 'home' : chat.origin]
+  const origin = chat.homeOf ? 'home' : chat.origin
+  const Icon = Object.hasOwn(ORIGIN_ICONS, origin) ? ORIGIN_ICONS[origin] : MessageSquare
   return (
     <StateIndicatorTooltip label={state ? `${kind} · ${state}` : kind}>
       {/* The row's label carries kind and state. */}

@@ -8,6 +8,7 @@ import type { LarkAppCredential, LarkCredentialStore } from './lark-credential-s
 import type { LarkApiErrorRecord } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
 import type { LarkWsConnectionState, LarkWsHistoryEntry } from './lark-ws-manager'
+import type { LarkRouterDeps } from './lark-router-types'
 
 export type LarkAppRuntimeState = Omit<
   LarkAppCredential,
@@ -46,4 +47,7 @@ export type LarkHostServiceDeps = {
     metadata?: LarkOwnerPairedMetadata
   ) => Promise<void>
   onStateChanged?: () => void
+  onEnhancedMessage?: LarkRouterDeps['onEnhancedMessage']
+  onEnhancedCard?: LarkRouterDeps['onEnhancedCard']
+  onBeforeAppConnect?: (app: LarkAppCredential) => Promise<void>
 }

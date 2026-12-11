@@ -339,7 +339,7 @@ describe('local connector host startup failure & recovery (Lark + Telegram real 
       expect(recovered).toMatchObject({
         ok: true,
         value: {
-          status: 'connected',
+          status: 'pairing_needed',
           app: {
             appId: LARK_APP_ID,
             ownerOpenId: 'ou_owner_maya',

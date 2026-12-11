@@ -62,7 +62,7 @@ export async function pollManualFinish(
   dispatch: React.Dispatch<LarkSetupEvent>
 ): Promise<void> {
   const calls = botLarkCalls(hostId)
-  const needsPairing = !step.app.ownerOpenId
+  const needsPairing = !step.app.ownerOpenId || step.app.ownerConfirmed === false
   if (needsPairing) {
     const paired = await calls.completePairing({ appId: step.app.appId })
     if (paired.ok && paired.value.paired) {
@@ -170,56 +170,60 @@ export function LarkManualFinishStep(
   return (
     <div className="space-y-4">
       <ol className="list-decimal space-y-3 pl-4 text-[13px] leading-relaxed text-muted-foreground marker:text-muted-foreground">
-        <li>
-          <BotHowToAsk
-            text={t(
-              'bots.lark.manualFinish.step1',
-              '<strong>Events & Callbacks → Event configuration:</strong> set Subscription mode to <strong>Receive events through persistent connection</strong>, then <strong>Verify</strong> and <strong>Save</strong>.'
-            )}
-          />
-        </li>
-        <li className="space-y-1.5">
-          <BotHowToAsk
-            text={t(
-              'bots.lark.manualFinish.step2',
-              '<strong>Add Events:</strong> add the message event'
-            )}
-          />
-          <CopyCodeRow
-            text={LARK_TENANT_EVENTS[0]}
-            label={t('bots.lark.manualFinish.copyMessageEvent', 'Copy im.message.receive_v1')}
-          />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'bots.lark.manualFinish.step2Hint',
-              'Messenger tab → “Message received”, or search the name.'
-            )}
-          </p>
-        </li>
-        <li className="space-y-1.5">
-          <BotHowToAsk
-            text={t(
-              'bots.lark.manualFinish.step3',
-              '<strong>Callback configuration:</strong> choose persistent connection, <strong>Save</strong>, then add'
-            )}
-          />
-          <CopyCodeRow
-            text={LARK_CALLBACKS[0]}
-            label={t('bots.lark.manualFinish.copyCallbackEvent', 'Copy card.action.trigger')}
-          />
-        </li>
-        <li>
-          <BotHowToAsk
-            text={t(
-              'bots.lark.manualFinish.step4',
-              '<strong>Version Management & Release:</strong> create a version and publish.'
-            )}
-          />
-        </li>
+        {!p.step.qr && (
+          <>
+            <li>
+              <BotHowToAsk
+                text={t(
+                  'bots.lark.manualFinish.step1',
+                  '<strong>Events & Callbacks → Event configuration:</strong> set Subscription mode to <strong>Receive events through persistent connection</strong>, then <strong>Verify</strong> and <strong>Save</strong>.'
+                )}
+              />
+            </li>
+            <li className="space-y-1.5">
+              <BotHowToAsk
+                text={t(
+                  'bots.lark.manualFinish.step2',
+                  '<strong>Add Events:</strong> add the message event'
+                )}
+              />
+              <CopyCodeRow
+                text={LARK_TENANT_EVENTS[0]}
+                label={t('bots.lark.manualFinish.copyMessageEvent', 'Copy im.message.receive_v1')}
+              />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  'bots.lark.manualFinish.step2Hint',
+                  'Messenger tab → “Message received”, or search the name.'
+                )}
+              </p>
+            </li>
+            <li className="space-y-1.5">
+              <BotHowToAsk
+                text={t(
+                  'bots.lark.manualFinish.step3',
+                  '<strong>Callback configuration:</strong> choose persistent connection, <strong>Save</strong>, then add'
+                )}
+              />
+              <CopyCodeRow
+                text={LARK_CALLBACKS[0]}
+                label={t('bots.lark.manualFinish.copyCallbackEvent', 'Copy card.action.trigger')}
+              />
+            </li>
+            <li>
+              <BotHowToAsk
+                text={t(
+                  'bots.lark.manualFinish.step4',
+                  '<strong>Version Management & Release:</strong> create a version and publish.'
+                )}
+              />
+            </li>
+          </>
+        )}
         <li className="space-y-1.5">
           <BotHowToAsk
             text={
-              !p.step.app.ownerOpenId
+              !p.step.app.ownerOpenId || p.step.app.ownerConfirmed === false
                 ? t(
                     'bots.lark.manualFinish.step5Pairing',
                     '<strong>DM {{name}} in {{service}}</strong> with this code to verify and link your account.',
@@ -237,7 +241,7 @@ export function LarkManualFinishStep(
               text={formatLarkPairingCommand(p.step.pairingCode)}
               label={t('bots.lark.manual.copyPairingCode', 'Copy pairing message')}
             />
-          ) : !p.step.app.ownerOpenId ? (
+          ) : !p.step.app.ownerOpenId || p.step.app.ownerConfirmed === false ? (
             <p className="text-xs leading-snug text-muted-foreground">
               {t('bots.lark.manualFinish.newCodeSoon', 'A new code will appear here shortly.')}
             </p>

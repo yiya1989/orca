@@ -4,7 +4,10 @@ import type {
   AgentJournalRenderItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
-import { connectorReplyTurnOutcome } from '../../shared/agent-session/journal/journal-connector-reply-turn'
+import {
+  connectorReplyConversationKey,
+  connectorReplyTurnOutcome
+} from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import { structuredAgentSessionMessageSendMutation } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { BOT_QUIET_MARKER } from '../../shared/bot-quiet-result'
 import { createStructuredAgentSessionOperationId } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
@@ -55,6 +58,18 @@ export type EmptyTurnRetry = {
   ) => boolean
   /** A row held for a retry not yet sent: recovery leaves it. */
   sending: (row: Pick<JournalConnectorReplyRow, 'account' | 'deliveryId'>) => boolean
+}
+
+export function emptyReplyRowsCanRetry(
+  rows: readonly JournalConnectorReplyRow[],
+  superseded: ReadonlySet<string>
+): boolean {
+  return (
+    rows.length > 0 &&
+    rows.every(
+      (row) => !superseded.has(connectorReplyConversationKey(row.account, row.conversation))
+    )
+  )
 }
 
 const keyOf = (row: Pick<JournalConnectorReplyRow, 'account' | 'deliveryId'>) =>

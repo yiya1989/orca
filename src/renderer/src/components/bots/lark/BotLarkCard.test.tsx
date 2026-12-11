@@ -201,7 +201,7 @@ describe('BotLarkCard status states and credential update', () => {
     const rowKey = botConnectorRowKey(BOT, `lark:${unpairedApp.appId}`)
     renderCard(rowKey, unpairedApp)
 
-    await screen.findByText('pair 922855')
+    await screen.findByText('Orca pair 922855')
     const headerStatus = screen.getAllByText('Pairing needed')[0]
     expect(headerStatus?.querySelector('.bg-status-warning')).toBeTruthy()
   })

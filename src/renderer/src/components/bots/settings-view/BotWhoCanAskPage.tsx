@@ -10,8 +10,20 @@ import { useDiscordCard } from '../discord/BotDiscordCard'
 import { useGitHubCard } from '../github/BotGitHubCard'
 import { useLinearCard } from '../linear/BotLinearCard'
 import { useSlackWhoCanAsk } from '../slack/use-slack-who-can-ask'
+import { LarkAccess } from '../lark/LarkAccess'
+import { useBotFeishu } from '@/lib/bot-lark-management'
+import { useTranslate } from '@/i18n/use-translate'
+import { feishuError } from '../lark/lark-copy'
+import { useLarkWhoCanAsk } from '../lark/use-lark-who-can-ask'
 
-type PeopleEntry = Extract<BotConnectorEntry, { kind: 'slack' | 'linear' | 'discord' | 'github' }>
+type PeopleEntry = Extract<
+  BotConnectorEntry,
+  { kind: 'slack' | 'linear' | 'discord' | 'github' | 'lark' }
+>
+
+function LarkPeople({ bot, entry }: { bot: Bot; entry: PeopleEntry & { kind: 'lark' } }) {
+  return <ConnectorPeople bot={bot} entry={entry} people={useLarkWhoCanAsk(bot, entry.lark)} />
+}
 
 function ConnectorPeople({
   bot,
@@ -79,20 +91,35 @@ function GitHubPeople({
 }
 
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
+  const t = useTranslate()
   const entries = useBotConnectorEntries(bot).filter(
     (entry): entry is PeopleEntry =>
       entry.kind === 'slack' ||
       entry.kind === 'linear' ||
       entry.kind === 'discord' ||
-      entry.kind === 'github'
+      entry.kind === 'github' ||
+      entry.kind === 'lark'
   )
-  if (entries.length === 0) {
+  const feishu = useBotFeishu(bot)
+  const feishuLinks = feishu?.ok ? feishu.connections : []
+  if (entries.length === 0 && feishu?.ok && feishuLinks.length === 0) {
     return <BotNoConnectors bot={bot} />
   }
   return (
     <>
+      {!feishu ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('common.loading', 'Loading…')}
+        </p>
+      ) : !feishu.ok ? (
+        <p role="alert" className="text-sm text-destructive">
+          {feishuError(feishu.error, t)}
+        </p>
+      ) : null}
       {entries.map((entry) => {
         switch (entry.kind) {
+          case 'lark':
+            return <LarkPeople key={entry.key} bot={bot} entry={entry} />
           case 'slack':
             return <SlackPeople key={entry.key} bot={bot} entry={entry} />
           case 'linear':
@@ -110,6 +137,9 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
             )
         }
       })}
+      {feishuLinks.map((link) => (
+        <LarkAccess key={`${bot.hostId}:${bot.id}:${link.appId}`} bot={bot} link={link} />
+      ))}
     </>
   )
 }

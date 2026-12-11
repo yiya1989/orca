@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   INITIAL_LARK_SETUP_STEP,
-  LARK_INTERNATIONAL_QR_ENABLED,
   formatLarkPairingCommand,
   larkAdminApprovalUrl,
   larkDeveloperConsoleUrl,
   larkManualPermissionsJson,
-  larkRegionSupportsQr,
   reduceLarkSetupStep
 } from './lark-setup-step'
 
@@ -120,14 +118,12 @@ describe('lark-setup-step', () => {
   })
 
   it('formats pairing commands, URLs, and permissions JSON cleanly', () => {
-    expect(formatLarkPairingCommand('482913')).toBe('pair 482913')
+    expect(formatLarkPairingCommand('482913')).toBe('Orca pair 482913')
     expect(larkDeveloperConsoleUrl('feishu')).toBe('https://open.feishu.cn/app')
     expect(larkAdminApprovalUrl('lark', 'cli_a1b2c3d4e5f60001')).toBe(
       'https://www.larksuite.com/admin/app/cli_a1b2c3d4e5f60001'
     )
     expect(larkManualPermissionsJson()).toContain('"im:message.group_msg"')
-    expect(larkRegionSupportsQr('feishu')).toBe(true)
-    expect(larkRegionSupportsQr('lark')).toBe(LARK_INTERNATIONAL_QR_ENABLED)
   })
 
   it('keeps qr_failed error on qr step, supports error while connected, and resets on close', () => {
