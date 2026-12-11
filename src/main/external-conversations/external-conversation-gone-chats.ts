@@ -27,7 +27,7 @@ export class GoneChats {
     if (delivered.outcome !== 'refused' || delivered.reason !== CHAT_GONE_REFUSAL) {
       return delivered
     }
-    if (!this.deps.freesGoneChats?.()) {
+    if (key.source !== 'feishu' && !this.deps.freesGoneChats?.()) {
       return refused('agent_not_reachable')
     }
     this.release(key)

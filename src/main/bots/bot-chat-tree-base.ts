@@ -237,9 +237,11 @@ export function buildBotChatBase(
     }
   }
   for (const link of inputs.links) {
-    // Discord and Telegram have no separate tree mark; their threads show as side chats.
+    // Connectors without a separate tree mark show as side chats.
     const origin: BotChatOrigin =
-      link.source === 'discord' || link.source === 'telegram' ? 'side' : link.source
+      link.source === 'discord' || link.source === 'telegram' || link.source === 'feishu'
+        ? 'side'
+        : link.source
     originBySessionId.set(rootOf(link.sessionId), {
       origin,
       ...(link.place ? { label: link.place } : {}),

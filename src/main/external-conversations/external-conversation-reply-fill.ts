@@ -54,6 +54,8 @@ export type EndedTurnReplies = {
   left?: true
   /** How a retry of the turn is asked (retryAskerOf): absent when the turn gets none. */
   askedBy?: Pick<AgentJournalMessageItem, 'origin' | 'asker' | 'connectorConversation'>
+  /** Feishu sends prose only when every input answered by this turn belongs to the same route. */
+  feishuProseAllowed?: true
   /** Report turn (no outbox rows) cut by a usage limit: check the same pause path with no rows. */
   reportUsageLimit?: true
 }
@@ -207,7 +209,12 @@ export function conversationReplyFill(
       (!turn.prose.trim() && (!turn.earlierProse?.trim() || isQuietBotResult(turn.earlierProse)))
     const acknowledgement = noAnswer && owed
     const alreadyAcknowledged = own.some((row) => directed.get(groupOf(row)) === true)
-    if (!alreadyAcknowledged && (await retry?.hold(turn, own, acknowledgement, owed))) {
+    const retryable = own.filter((row) => row.conversation.source !== 'feishu')
+    if (
+      retryable.length &&
+      !alreadyAcknowledged &&
+      (await retry?.hold(turn, retryable, acknowledgement, owed))
+    ) {
       return { covered, paused: false }
     }
     // No retry asks again: words before the last tool answer, except where the chat posted its own,
@@ -283,7 +290,9 @@ export function conversationReplyFill(
         outcome,
         answerDeliveryId,
         turnItemId: turn.turnItemId,
-        ...(prose ? { prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) } : {}),
+        ...(prose && (row.conversation.source !== 'feishu' || turn.feishuProseAllowed)
+          ? { prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) }
+          : {}),
         ...(outcome === 'failed' && turn.failure ? { failure: turn.failure } : {}),
         ...(turn.links.length > 0 ? { links: turn.links } : {}),
         ...(outcome === 'answered' && turn.tookMs !== undefined ? { tookMs: turn.tookMs } : {}),

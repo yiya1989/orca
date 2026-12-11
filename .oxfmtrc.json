@@ -4,6 +4,14 @@
   "semi": false,
   "printWidth": 100,
   "trailingComma": "none",
+  "overrides": [
+    {
+      "files": ["docs/lark/examples/*.json"],
+      "options": {
+        "tabWidth": 4
+      }
+    }
+  ],
   "ignorePatterns": [
     "cloud/**",
     "resources/licenses/**",

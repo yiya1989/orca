@@ -162,6 +162,7 @@ export async function endRepliedTurn(
     sessionId: end.news.sessionId,
     turnItemId: turn.turnItemId,
     stamps,
+    ...(turn.feishuProseAllowed ? { feishuProseAllowed: true as const } : {}),
     ...(reportUsageLimit ? { reportUsageLimit: true as const } : {}),
     ...(turn.opener ? { openerItemId: turn.opener.itemId } : {}),
     outcome: end.news.outcome,

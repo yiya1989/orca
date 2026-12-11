@@ -15,6 +15,8 @@ import type { ConversationReplyFill } from './external-conversation-reply-fill'
 import type { ReplyRecoveryChat } from './external-conversation-reply-recovery'
 import { turnVerdictOf } from './external-conversation-reply-evidence'
 import { readEndedChatTurnOpener } from './external-conversation-turn-opener'
+import { journalTurnAnsweredMessages } from '../../shared/agent-session/journal/journal-turn-answered-messages'
+import { feishuOnlyInputs } from './external-conversation-ended-turn'
 
 /** Fills the rows a turn with a verdict answered; returns those one without a verdict claims
  *  (unresolved), or a cut turn's (cut). */
@@ -52,6 +54,10 @@ export async function fillRecoveredTurn(
       sessionId,
       turnItemId: turn.itemId,
       stamps,
+      ...(stamps.some((stamp) => stamp.conversation.source === 'feishu') &&
+      feishuOnlyInputs(journalTurnAnsweredMessages(snapshot, opener, turn.itemId))
+        ? { feishuProseAllowed: true as const }
+        : {}),
       ...(opener ? { openerItemId: opener.itemId } : {}),
       outcome,
       ...(record?.steered ? { steered: true as const } : {}),

@@ -17,6 +17,7 @@ import { stopQuitService } from '../quit/quit-service-stop'
 
 let sharedBotHosts: SharedBotHosts | null = null
 let cloudExitCommitted = false
+let stopConnectorHost: (() => void) | undefined
 
 export const isMainProcessCloudFenced = (): boolean => cloudExitCommitted
 
@@ -37,6 +38,7 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
     kind: serve ? 'serve' : 'desktop',
     isFenced: isMainProcessCloudFenced
   })
+  stopConnectorHost = host.stop
   // `orca serve` runs agents too, with its own offscreen browser or a paired desktop's.
   installGoogleSetupHostWatch(runtime, {
     setStandingDownloadClaim: (resolver) => browserManager.setStandingDownloadClaim(resolver),
@@ -110,6 +112,7 @@ export function fenceMainProcessCloudOnQuit(): void {
   // Stop share reads before they can apply the fenced connector's sign-out refusal.
   stopQuitService('shared agents', () => sharedBotHosts?.stop())
   stopQuitService('connector', () => mainProcessConnectorCloud()?.fence())
+  stopQuitService('connector host', () => stopConnectorHost?.())
   stopQuitService('phone relay', () => state.core.relayHost?.stop())
 }
 

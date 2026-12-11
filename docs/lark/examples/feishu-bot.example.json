@@ -1,0 +1,15 @@
+{
+    "bots": [
+        {
+            "botId": "REPLACE_WITH_ORCA_BOT_ID",
+            "app_id": "cli_example",
+            "app_secret": "REPLACE_WITH_APP_SECRET",
+            "domain": "feishu",
+            "owner_open_id": "ou_owner_example",
+            "bot_open_id": "ou_bot_example",
+            "allowed_groups": [],
+            "authorization_expiry_days": 30,
+            "conversation_names": {}
+        }
+    ]
+}

@@ -7,7 +7,7 @@ import {
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { ConversationBots } from '../external-conversations/external-conversation-bots'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { runtimeBotChats, startBotSession } from './bot-chat-session'
+import { requireStructuredHost, runtimeBotChats, startBotSession } from './bot-chat-session'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
@@ -18,7 +18,7 @@ export function botConversations(deps: {
   /** The bot's Chat, created on first use. */
   ensureChat: (botId: string) => Promise<string>
   /** A new native chat in the bot's home, acting for whom it is opened for. */
-  startSession: (bot: Bot, actsFor: BotRequestAsker[]) => Promise<string>
+  startSession: (bot: Bot, actsFor: BotRequestAsker[], conversationName?: string) => Promise<string>
   botWork: Pick<BotWorkRecord, 'pullRequests'>
 }): ConversationBots {
   const find = (botId: string) => deps.bots.list().find((entry) => entry.id === botId)
@@ -36,7 +36,9 @@ export function botConversations(deps: {
       const sessionId =
         kind === 'bot-chat'
           ? await deps.ensureChat(botId)
-          : await deps.startSession(bot, connectorOpenerActsFor(opener))
+          : opener.conversationName
+            ? await deps.startSession(bot, connectorOpenerActsFor(opener), opener.conversationName)
+            : await deps.startSession(bot, connectorOpenerActsFor(opener))
       return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent: bot.agent }
     },
     workLinks: async ({ bot, source, externalId }) =>
@@ -65,8 +67,21 @@ export function runtimeBotConversations(runtime: OrcaRuntimeService): Conversati
     bots: runtime.bots,
     ensureChat: (botId) => chats.ensure(botId, 'owner'),
     // Stamped as it is made, so whose its work is never waits on its first message being read.
-    startSession: (bot, actsFor) =>
-      startBotSession(runtime, bot, { background: true, actsFor: { actsFor } }),
+    startSession: async (bot, actsFor, userConversationName) => {
+      const sessionId = await startBotSession(runtime, bot, {
+        background: true,
+        actsFor: { actsFor }
+      })
+      // Set the name on the founded record before the first message can set its fallback title.
+      if (userConversationName) {
+        await (
+          await requireStructuredHost(runtime)
+        )
+          .setUserConversationName(sessionId, userConversationName, 'rename')
+          .catch(() => console.warn('[bots] could not name the new connector chat'))
+      }
+      return sessionId
+    },
     botWork: runtime.botWork
   })
 }

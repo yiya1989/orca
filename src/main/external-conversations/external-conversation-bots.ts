@@ -35,7 +35,7 @@ export async function botChatFor(
   bots: ConversationBots | undefined,
   key: ConversationKey,
   bot: ExternalConversationBot,
-  message: Pick<ConversationOpener, 'asker' | 'memorySource'>
+  message: Pick<ConversationOpener, 'asker' | 'memorySource' | 'conversationName'>
 ): Promise<LinkableChat | Delivery> {
   if (!bots) {
     return refused('bot_not_found')
