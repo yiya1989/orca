@@ -27,6 +27,7 @@ const LarkAppCredentialSchema = lazyZodSchema(() =>
     region: LarkRegionSchema,
     botId: z.string().min(1),
     ownerOpenId: z.string().min(1).optional(),
+    ownerConfirmed: z.boolean().optional(),
     ownerName: z.string().optional(),
     tenantName: z.string().optional(),
     botOpenId: z.string().min(1).optional(),
@@ -51,6 +52,8 @@ export type LarkAppCredential = {
   region: LarkRegion
   botId: string
   ownerOpenId?: string
+  /** Absent on legacy installations; false requires explicit pairing before routing. */
+  ownerConfirmed?: boolean
   ownerName?: string
   tenantName?: string
   botOpenId?: string

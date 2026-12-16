@@ -34,6 +34,8 @@ import {
 } from '@/components/bots/bot-connector-page'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
+import { useBotFeishu } from '@/lib/bot-lark-management'
+import { LarkConnectionDetails } from '@/components/bots/lark/LarkConnectionDetails'
 
 /** One connector's row in the list, which opens its own page in the list's place. */
 function BotConnectorEntryRow({
@@ -189,13 +191,24 @@ export function BotConnectorsSection({
   const t = useTranslate()
   const webhooks = useWebhooksConnector(bot)
   const inventory = useBotConnectorInventory(bot, 'apps')
+  const feishu = useBotFeishu(readOnly ? null : bot)
+  const feishuLinks = feishu?.ok ? feishu.connections : []
   const entries = inventory.entries.filter(
     (entry) => entry.kind !== 'webhooks' || webhooks === 'added'
   )
+  const legacyFeishu = feishuLinks
+    .filter(
+      (link) => !entries.some((entry) => entry.kind === 'lark' && entry.lark.appId === link.appId)
+    )
+    .map((link) => ({ key: `feishu:${link.domain}:${link.appId}`, link }))
   const page = useBotConnectorPage(
     bot,
-    entries,
-    webhooks === null ? [...inventory.unresolved, 'webhooks'] : inventory.unresolved
+    [...entries, ...legacyFeishu],
+    [
+      ...inventory.unresolved,
+      ...(webhooks === null ? ['webhooks'] : []),
+      ...(!feishu ? ['feishu'] : [])
+    ]
   )
   // Keyed by host and bot too, so showing another bot gives each of its rows a fresh mount.
   const rows = entries.map((entry) => (
@@ -218,7 +231,7 @@ export function BotConnectorsSection({
     <AddConnectorButton
       bot={bot}
       trigger={(open) =>
-        entries.length === 0 ? (
+        entries.length === 0 && feishuLinks.length === 0 ? (
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
             <NoConnectors bot={bot} onAdd={readOnly ? null : open} />
@@ -236,7 +249,17 @@ export function BotConnectorsSection({
                 </>
               }
             >
-              <BotConnectorPageShown.Provider value={page}>{rows}</BotConnectorPageShown.Provider>
+              <BotConnectorPageShown.Provider value={page}>
+                {rows}
+                {legacyFeishu.map(({ key, link }) => {
+                  const rowKey = botConnectorRowKey(bot, key)
+                  return (
+                    <BotConnectorRowKey.Provider key={rowKey} value={rowKey}>
+                      <LarkConnectionDetails bot={bot} link={link} />
+                    </BotConnectorRowKey.Provider>
+                  )
+                })}
+              </BotConnectorPageShown.Provider>
             </BotConnectorList>
           </section>
         )

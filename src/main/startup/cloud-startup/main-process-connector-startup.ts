@@ -15,6 +15,7 @@ import {
   isMainProcessCloudFenced,
   mainProcessConnectorCloud,
   refreshSharedBotHosts,
+  setMainProcessConnectorHostStop,
   setMainProcessSharedBotHosts
 } from './cloud-lifecycle'
 
@@ -35,6 +36,7 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
     kind: serve ? 'serve' : 'desktop',
     isFenced: isMainProcessCloudFenced
   })
+  setMainProcessConnectorHostStop(host.stop)
   // `orca serve` runs agents too, with its own offscreen browser or a paired desktop's.
   installGoogleSetupHostWatch(runtime, {
     setStandingDownloadClaim: (resolver) => browserManager.setStandingDownloadClaim(resolver),

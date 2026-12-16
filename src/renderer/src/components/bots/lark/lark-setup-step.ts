@@ -1,6 +1,6 @@
 // Pure setup state machine and display helpers for the Feishu/Lark connector dialog.
 import {
-  LARK_SETUP_TENANT_SCOPES,
+  larkPermissionsImportJson,
   larkEndpoints,
   type ConnectorLarkAppStatus,
   type ConnectorLarkQrStartResult,
@@ -30,6 +30,7 @@ export type LarkSetupStep =
       region: LarkRegion
       app: ConnectorLarkAppStatus
       connectedAt: number
+      qr?: boolean
       pairingCode?: string
       error: string | null
     }
@@ -47,6 +48,7 @@ export type LarkSetupEvent =
       type: 'manual_connected'
       app: ConnectorLarkAppStatus
       connectedAt: number
+      qr?: boolean
       pairingCode?: string
     }
   | { type: 'manual_pairing_code_updated'; pairingCode?: string }
@@ -58,15 +60,12 @@ export type LarkSetupEvent =
 
 export const LARK_SETUP_ERR = {
   invalidCredentials: 'invalid_credentials',
+  endpointUnverified: 'endpoint_unverified',
+  appAlreadyLinked: 'app_already_linked',
+  appAlreadyBound: 'app_already_bound',
   denied: 'denied',
   generic: 'generic'
 } as const
-
-// Lark international one-click creation is broken upstream (larksuite/cli#2873, #2949).
-export const LARK_INTERNATIONAL_QR_ENABLED = false
-
-export const larkRegionSupportsQr = (region: LarkRegion): boolean =>
-  region === 'feishu' || LARK_INTERNATIONAL_QR_ENABLED
 
 export const INITIAL_LARK_SETUP_STEP: LarkSetupStep = {
   kind: 'region',
@@ -108,6 +107,7 @@ export function reduceLarkSetupStep(state: LarkSetupStep, event: LarkSetupEvent)
         region: event.app.region,
         app: event.app,
         connectedAt: event.connectedAt,
+        qr: event.qr,
         ...(event.pairingCode ? { pairingCode: event.pairingCode } : {}),
         error: null
       }
@@ -131,21 +131,19 @@ export function reduceLarkSetupStep(state: LarkSetupStep, event: LarkSetupEvent)
 }
 
 export const larkDeveloperConsoleUrl = (region: LarkRegion): string =>
-  `${larkEndpoints(region).openApiBaseUrl}/app`
+  larkEndpoints(region).consoleUrl
 
 export const larkAppSettingsUrl = (region: LarkRegion, appId: string): string =>
-  `${larkEndpoints(region).openApiBaseUrl}/app/${encodeURIComponent(appId)}`
+  `${larkDeveloperConsoleUrl(region)}/${encodeURIComponent(appId)}`
 
 export const larkAdminApprovalUrl = (region: LarkRegion, appId: string): string =>
-  `${region === 'feishu' ? 'https://feishu.cn' : 'https://www.larksuite.com'}/admin/app/${encodeURIComponent(appId)}`
+  `${larkEndpoints(region).adminConsoleUrl}/app/${encodeURIComponent(appId)}`
 
-export const larkOpenAppUrl = (region: LarkRegion): string =>
-  region === 'feishu' ? 'https://www.feishu.cn/messenger/' : 'https://www.larksuite.com/messenger/'
+export const larkOpenAppUrl = (region: LarkRegion): string => larkEndpoints(region).messengerUrl
 
-export const larkManualPermissionsJson = (): string =>
-  JSON.stringify({ scopes: { tenant: [...LARK_SETUP_TENANT_SCOPES] } })
+export const larkManualPermissionsJson = (): string => larkPermissionsImportJson()
 
-export const formatLarkPairingCommand = (code: string): string => `pair ${code}`
+export const formatLarkPairingCommand = (code: string): string => `Orca pair ${code}`
 
 /** The name people DM or @mention in Feishu/Lark: the Lark app's own name, falling back to the Orca agent name. */
 export function larkAppDisplayName(

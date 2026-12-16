@@ -5,6 +5,11 @@ import { stopQuitService } from '../quit/quit-service-stop'
 
 let sharedBotHosts: SharedBotHosts | null = null
 let cloudExitCommitted = false
+let stopConnectorHost: (() => void) | undefined
+
+export function setMainProcessConnectorHostStop(stop: () => void): void {
+  stopConnectorHost = stop
+}
 
 export const isMainProcessCloudFenced = (): boolean => cloudExitCommitted
 
@@ -31,5 +36,6 @@ export function fenceMainProcessCloudOnQuit(): void {
   // Stop share reads before they can apply the fenced connector's sign-out refusal.
   stopQuitService('shared agents', () => sharedBotHosts?.stop())
   stopQuitService('connector', () => mainProcessConnectorCloud()?.fence())
+  stopQuitService('connector host', () => stopConnectorHost?.())
   stopQuitService('phone relay', () => state.core.relayHost?.stop())
 }

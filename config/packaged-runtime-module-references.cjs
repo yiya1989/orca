@@ -3,6 +3,7 @@
 const { readFileSync, readdirSync, statSync } = require('node:fs')
 const { isBuiltin } = require('node:module')
 const { dirname, join, relative, resolve } = require('node:path')
+const ts = require('typescript-api')
 
 // Candidates only: a false match matters only if it names a file the prune deleted.
 // The lookbehind skips member calls such as Buffer.from('...').
@@ -11,6 +12,30 @@ const PACKAGE_SPECIFIER_RE = /^(?:@[\w.-]+\/)?[\w.-]+(?:\/|$)/
 const JS_MODULE_FILE_RE = /\.(?:c|m)?js$/
 const IMPORT_CONDITIONS = new Set(['node', 'import', 'default'])
 const REQUIRE_CONDITIONS = new Set(['node', 'require', 'default'])
+
+function runtimeModuleSpecifiers(source, file) {
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS)
+  const specifiers = new Set()
+  ts.forEachChildRecursively(parsed, (node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
+        specifiers.add(node.moduleSpecifier.text)
+      }
+    } else if (ts.isCallExpression(node)) {
+      const expression = node.expression
+      const argument = node.arguments[0]
+      if (
+        argument &&
+        ts.isStringLiteralLike(argument) &&
+        (expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(expression) && expression.text === 'require'))
+      ) {
+        specifiers.add(argument.text)
+      }
+    }
+  })
+  return specifiers
+}
 
 function isFile(path) {
   try {
@@ -191,7 +216,23 @@ function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptP
       }
     }
   }
-  return [...new Set(problems)].sort()
+  // Parse only flagged files: JSDoc and generated code strings are not runtime imports.
+  const runtimeSpecifiers = new Map()
+  return [...new Set(problems)]
+    .filter((problem) => {
+      const separator = problem.indexOf(' -> ')
+      const importer = problem.slice(0, separator)
+      const specifier = problem.slice(separator + 4)
+      if (importer.endsWith('/package.json')) {
+        return true
+      }
+      if (!runtimeSpecifiers.has(importer)) {
+        const file = join(nodeModulesDir, importer)
+        runtimeSpecifiers.set(importer, runtimeModuleSpecifiers(readFileSync(file, 'utf8'), file))
+      }
+      return runtimeSpecifiers.get(importer).has(specifier)
+    })
+    .sort()
 }
 
 module.exports = {

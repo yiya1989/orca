@@ -99,6 +99,10 @@ docs/**
 !docs/assets/**
 !docs/readme/
 !docs/readme/**
+!docs/traex/
+!docs/traex/**
+!docs/lark/
+!docs/lark/**
 !docs/bug-reproductions/
 !docs/bug-reproductions/**
 !docs/STYLEGUIDE.md

@@ -1,11 +1,12 @@
 // Host-side setup & approval helpers for Feishu/Lark RPC methods (local and paired servers).
 import { randomUUID } from 'node:crypto'
-import type {
-  ConnectorLarkAppStatus,
-  ConnectorLarkQrPollResult,
-  ConnectorLarkQrStartResult,
-  ConnectorLarkResult,
-  LarkRegion
+import {
+  larkEndpoints,
+  type ConnectorLarkAppStatus,
+  type ConnectorLarkQrPollResult,
+  type ConnectorLarkQrStartResult,
+  type ConnectorLarkResult,
+  type LarkRegion
 } from '../../shared/connector-bot-lark-contract'
 import type { Bot } from '../../shared/bot-types'
 import type { LarkAppCredentialInput } from './lark-credential-store'
@@ -16,6 +17,9 @@ import {
   type LarkRegistrationSession
 } from './lark-register-client'
 import { LarkRestClient } from './lark-rest-client'
+import { toLarkAppStatus } from './lark-app-status'
+import { pullLarkWsEndpoint } from './lark-ws-endpoint'
+export { toLarkAppStatus } from './lark-app-status'
 
 type UpdateBotRecord = (
   botId: string,
@@ -145,7 +149,8 @@ async function pollQrOnce(
       : {
           ok: true,
           value: {
-            status: res.status === 'pairing_needed' ? 'connected' : res.status,
+            status: res.status,
+            ...(res.status === 'pairing_needed' ? { pairingCode: res.pairingCode } : {}),
             app: res.app
           }
         }
@@ -162,29 +167,6 @@ export function cancelLarkQrSession(sessionId: string): void {
   qrSessions.delete(sessionId)
 }
 
-export function toLarkAppStatus(
-  state: Awaited<ReturnType<LarkHostService['listAppStates']>>[number]
-): ConnectorLarkAppStatus {
-  return {
-    appId: state.appId,
-    region: state.region,
-    botId: state.botId,
-    ...(state.botName ? { botName: state.botName } : {}),
-    ...(state.botOpenId ? { botOpenId: state.botOpenId } : {}),
-    ...(state.tenantName ? { tenantName: state.tenantName } : {}),
-    ...(state.ownerOpenId ? { ownerOpenId: state.ownerOpenId } : {}),
-    ...(state.ownerName ? { ownerName: state.ownerName } : {}),
-    ...(state.groupMsgStatus ? { groupMsgStatus: state.groupMsgStatus } : {}),
-    ...(state.appEnabled !== undefined ? { appEnabled: state.appEnabled } : {}),
-    wsState: state.wsState,
-    ...(state.wsFailureReason ? { wsFailureReason: state.wsFailureReason } : {}),
-    ...(state.pairingCode ? { pairingCode: state.pairingCode } : {}),
-    ...(state.lastInboundMessageAt !== undefined && {
-      lastInboundMessageAt: state.lastInboundMessageAt
-    })
-  }
-}
-
 export async function saveAndConnectLarkApp(
   initialHost: LarkHostService | null,
   updateBotRecord: UpdateBotRecord,
@@ -197,6 +179,7 @@ export async function saveAndConnectLarkApp(
     ownerName?: string
     tenantName?: string
     replaceAppId?: string
+    verifyManualEndpoint?: boolean
   },
   recovery?: LarkCredentialRecovery,
   signal?: AbortSignal
@@ -225,6 +208,29 @@ export async function saveAndConnectLarkApp(
   }
   const existing = initialHost ? await initialHost.credentialStore.getApp(input.appId) : null
   const sameInstallation = existing?.botId === input.botId && existing.region === input.region
+  if (existing && !sameInstallation) {
+    throw new Error('app_already_bound')
+  }
+  if (input.verifyManualEndpoint && !existing && !input.replaceAppId && probe.appEnabled === true) {
+    // REST acceptance alone does not prove that this region will receive pairing events.
+    const endpoint = await pullLarkWsEndpoint({
+      domain: baseUrl ?? larkEndpoints(input.region).openApiBaseUrl,
+      appId: input.appId,
+      appSecret: input.appSecret
+    })
+    if (!endpoint.ok) {
+      return {
+        status: 'auth_error',
+        error:
+          !endpoint.retryable && endpoint.authRejected
+            ? 'invalid_credentials'
+            : 'endpoint_unverified'
+      }
+    }
+  }
+  if (existing?.ownerOpenId && input.ownerOpenId && existing.ownerOpenId !== input.ownerOpenId) {
+    throw new Error('owner_mismatch')
+  }
   const ownerOpenId =
     input.ownerOpenId ??
     (sameInstallation ? existing.ownerOpenId : undefined) ??
@@ -241,6 +247,9 @@ export async function saveAndConnectLarkApp(
     region: input.region,
     botId: input.botId,
     ownerOpenId,
+    ownerConfirmed: Boolean(
+      sameInstallation && existing.ownerOpenId && existing.ownerConfirmed !== false
+    ),
     ownerName,
     tenantName,
     botOpenId: probe.botOpenId,
@@ -262,6 +271,7 @@ export async function saveAndConnectLarkApp(
     stored.region === credInput.region &&
     stored.botId === credInput.botId &&
     stored.ownerOpenId === credInput.ownerOpenId &&
+    stored.ownerConfirmed === credInput.ownerConfirmed &&
     stored.ownerName === credInput.ownerName &&
     stored.tenantName === credInput.tenantName &&
     stored.botOpenId === credInput.botOpenId &&
@@ -287,7 +297,8 @@ export async function saveAndConnectLarkApp(
     ]
   }))
   await host.connectAppWithRetry(saved)
-  const pairingCode = !ownerOpenId ? host.router.ensurePairingCode(saved.appId) : undefined
+  const needsPairing = saved.ownerConfirmed === false || !ownerOpenId
+  const pairingCode = needsPairing ? host.router.ensurePairingCode(saved.appId) : undefined
   const states = await host.listAppStates(input.botId)
   const app = toLarkAppStatus(
     states.find((s) => s.appId === saved.appId) ?? {
@@ -298,7 +309,7 @@ export async function saveAndConnectLarkApp(
       ...(pairingCode ? { pairingCode } : {})
     }
   )
-  return pairingCode
+  return needsPairing
     ? { status: 'pairing_needed', app, pairingCode }
     : { status: probe.status, app }
 }

@@ -21,6 +21,7 @@ import { runtimeConversationHost } from '../external-conversations/external-conv
 import { imessageConnectorOn } from '../imessage/imessage-switch'
 import { installTelegramHost } from '../telegram/telegram-host-install'
 import { installLarkHost } from '../lark/lark-host-install'
+import { installFeishuHost } from '../lark/lark-compat-host-install'
 import { splitBotsByOlderBuildSupport } from '../../shared/bots/bot-older-build-support'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cloud-team-policy'
 import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
@@ -241,6 +242,24 @@ export function installConnectorHost({
   })
   const larkInstall = installLarkHost({
     deps: {
+      onBeforeAppConnect: async (app) => {
+        if (!runtime.feishuHost) {
+          throw new Error('enhanced_lark_host_unavailable')
+        }
+        await runtime.feishuHost.prepareNativeApp(app)
+      },
+      onEnhancedMessage: async (app, event) => {
+        if (!runtime.feishuHost) {
+          throw new Error('enhanced_lark_host_unavailable')
+        }
+        await runtime.feishuHost.receiveNativeMessage(app, event)
+      },
+      onEnhancedCard: async (app, event) => {
+        if (!runtime.feishuHost) {
+          throw new Error('enhanced_lark_host_unavailable')
+        }
+        return runtime.feishuHost.receiveNativeCard(app, event)
+      },
       userDataPath,
       getBots: () => store.getBots(),
       seam: () => runtime.getExternalConversationSeam(),
@@ -271,6 +290,7 @@ export function installConnectorHost({
     runtime.larkHostLifecycle = null
     larkInstall.stop()
   })
+  stops.push(installFeishuHost({ runtime, store, userDataPath, isFenced }))
   // Connect Linear's login lasts a day: refresh it after startup's rush, and on wake where the host says.
   const refreshLinearLogins = () => {
     void import('../linear/accounts/linear-login-refresh')

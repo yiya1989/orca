@@ -107,7 +107,7 @@ export function useConnectorSetup(bot: Bot): {
       openTelegramSetup(bot)
       return
     }
-    setSetupOpen(connector)
+    setSetupOpen(connector === 'feishu' ? 'lark' : connector)
   }
   const dialogs = (
     <Suspense fallback={null}>

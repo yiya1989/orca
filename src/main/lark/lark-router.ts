@@ -10,6 +10,7 @@ import { buildResolvedPromptCard } from './lark-cards'
 import type { LarkAppCredential } from './lark-credential-store'
 import { asLarkString } from './lark-http-transport'
 import { extractLarkMessageText, parseLarkConversationExternalId } from './lark-message-text'
+import { LarkUnauthorizedNotices } from './lark-unauthorized-notices'
 import {
   DEFAULT_PAIRING_CODE_TTL_MS,
   LarkPairingCodeBook,
@@ -31,7 +32,6 @@ export type {
 } from './lark-router-types'
 export { larkConversationExternalId, parseLarkConversationExternalId } from './lark-message-text'
 
-const NOTICE_COOLDOWN_MS = 60 * 60 * 1_000
 const MAX_TEAMMATE_CONTEXT_LINES = 20
 export {
   DEFAULT_PAIRING_CODE_TTL_MS,
@@ -59,7 +59,7 @@ const staleCardResponse = (title: string, content: string): LarkCardActionRespon
 export class LarkRouter {
   private readonly deps: LarkRouterDeps
   private readonly now: () => number
-  private readonly noticeCooldown = new Map<string, number>()
+  private readonly unauthorizedNotices: LarkUnauthorizedNotices
   private readonly teammateContext = new Map<string, LarkBufferedLine[]>()
   private readonly pairingCodes: LarkPairingCodeBook
   private readonly pendingPrompts = new Map<string, LarkPendingPrompt>()
@@ -68,6 +68,9 @@ export class LarkRouter {
     this.deps = deps
     this.now = deps.now ?? Date.now
     this.pairingCodes = new LarkPairingCodeBook(this.now)
+    this.unauthorizedNotices = new LarkUnauthorizedNotices(this.now, (...args) =>
+      deps.sendNotice(...args)
+    )
   }
 
   setPairingCode(appId: string, code: string): void {
@@ -113,7 +116,7 @@ export class LarkRouter {
   clearAppMemory(appId: string): void {
     const prefix = `${appId}:`
     this.pairingCodes.clear(appId)
-    deletePrefixedKeys(this.noticeCooldown, prefix)
+    this.unauthorizedNotices.clearApp(appId)
     deletePrefixedKeys(this.teammateContext, prefix)
     deletePrefixedKeys(this.pendingPrompts, prefix)
   }
@@ -135,6 +138,16 @@ export class LarkRouter {
     const text = extractLarkMessageText(event.msgType, event.content, event.mentions, app.botOpenId)
     const role = localSenderRole(bot, 'lark', app.appId, app.ownerOpenId, event.senderOpenId)
 
+    if (!app.ownerOpenId || app.ownerConfirmed === false) {
+      if (event.chatType === 'p2p' && text !== null) {
+        await this.tryManualOwnerPairing(app, event, text)
+      }
+      return
+    }
+    if (this.deps.onEnhancedMessage) {
+      await this.deps.onEnhancedMessage(app, event)
+      return
+    }
     if (event.chatType === 'p2p') {
       if (text !== null && (await this.tryManualOwnerPairing(app, event, text))) {
         return
@@ -153,16 +166,15 @@ export class LarkRouter {
       rootMessageId: event.rootId
     })
     if (!thread) {
-      if (!mentionedBot) {
-        return
+      if (mentionedBot) {
+        await this.routeTopLevel(app, bot, event, text, role, true)
       }
-      await this.routeTopLevel(app, bot, event, text, role, true)
       return
     }
     const ctxKey = `${app.appId}:${thread.threadId}`
     if (!role) {
       if (mentionedBot) {
-        await this.maybeSendUnauthorizedNotice(app, bot, event)
+        await this.unauthorizedNotices.send(app, bot, event)
       } else if (text) {
         const list = this.teammateContext.get(ctxKey) ?? []
         list.push({ userId: event.senderOpenId, text })
@@ -174,8 +186,7 @@ export class LarkRouter {
       return
     }
     const attachments = listLarkMessageAttachments(event.msgType, event.content)
-    const hasDownloadable = attachments.some((a) => a.kind !== 'unsupported')
-    if (text === null && !hasDownloadable) {
+    if (text === null && !attachments.some((a) => a.kind !== 'unsupported')) {
       if (attachments.length > 0) {
         await this.deps.sendNote?.(app, event, UNSUPPORTED_ATTACHMENT_NOTICE)
       }
@@ -207,6 +218,12 @@ export class LarkRouter {
     const bot = app ? this.deps.getBot(app.botId) : null
     if (!app || !bot) {
       return toast('warning', 'This bot is no longer connected.')
+    }
+    if (app.ownerConfirmed === false || !app.ownerOpenId) {
+      return toast('warning', 'Complete Orca pair before using this bot.')
+    }
+    if (this.deps.onEnhancedCard && event.actionValue.action === 'feishu_group_approve') {
+      return this.deps.onEnhancedCard(app, event)
     }
     const action = asLarkString(event.actionValue.action)
     const allowed = canActOnLocalConversation(
@@ -255,8 +272,16 @@ export class LarkRouter {
     event: LarkInboundMessageEvent,
     text: string
   ): Promise<boolean> {
+    if (app.ownerOpenId && app.ownerOpenId !== event.senderOpenId) {
+      return false
+    }
     if (
-      !this.pairingCodes.consumeMatch(app.appId, event.senderOpenId, text, Boolean(app.ownerOpenId))
+      !this.pairingCodes.consumeMatch(
+        app.appId,
+        event.senderOpenId,
+        text,
+        app.ownerConfirmed !== false && Boolean(app.ownerOpenId)
+      )
     ) {
       return false
     }
@@ -273,7 +298,7 @@ export class LarkRouter {
     isGroup: boolean
   ): Promise<void> {
     if (!role) {
-      await this.maybeSendUnauthorizedNotice(app, bot, event)
+      await this.unauthorizedNotices.send(app, bot, event)
       return
     }
     const attachments = listLarkMessageAttachments(event.msgType, event.content)
@@ -292,25 +317,5 @@ export class LarkRouter {
       isGroup,
       teammateContext: []
     })
-  }
-
-  private async maybeSendUnauthorizedNotice(
-    app: LarkAppCredential,
-    bot: Bot,
-    event: LarkInboundMessageEvent
-  ): Promise<void> {
-    const key = `${app.appId}:${event.chatId}:${event.senderOpenId}:unauthorized`
-    const now = this.now()
-    for (const [k, sentAt] of this.noticeCooldown) {
-      if (now - sentAt >= NOTICE_COOLDOWN_MS) {
-        this.noticeCooldown.delete(k)
-      }
-    }
-    const lastSent = this.noticeCooldown.get(key)
-    if (lastSent !== undefined && now - lastSent < NOTICE_COOLDOWN_MS) {
-      return
-    }
-    this.noticeCooldown.set(key, now)
-    await this.deps.sendNotice(app, event, `Only the owner or invited people can ask ${bot.name}.`)
   }
 }

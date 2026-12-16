@@ -12,6 +12,7 @@ import {
   followWorktreeLifecycleForBots
 } from '../../bots/bot-change-notices'
 import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
+import type { FeishuHostService } from '../../lark/lark-compat-host-install'
 import { botsCloudClient } from '../../connector-cloud/bots-cloud-client'
 import type { ConnectorCloudFeature } from '../../../shared/connectors/connector-cloud-contract'
 import { cloudTriggerPeopleSearch } from '../../automations/bot-trigger-people'
@@ -118,6 +119,7 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithTer
     markApprovalReported: (approvalId) => this.terminalWorkerApprovals.markReported(approvalId)
   })
 
+  feishuHost: FeishuHostService | null = null
   private readonly externalConversations = installExternalConversations(this.store, this)
 
   // The sidebar feed's activity facts already announce row changes when it is on.

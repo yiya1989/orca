@@ -173,6 +173,7 @@ describe('installLarkHost (zero startup cost when no Lark app is configured)', (
             appId: 'cli_a1b2c3d4e5f60001',
             region: 'feishu',
             botId: 'bot-scout',
+            ownerConfirmed: false,
             wsState: 'connected'
           }
         ]

@@ -17,7 +17,6 @@ import {
   LARK_SETUP_ERR,
   larkAdminApprovalUrl,
   larkAppDisplayName,
-  larkRegionSupportsQr,
   type LarkSetupStep
 } from './lark-setup-step'
 
@@ -37,6 +36,16 @@ export function LarkErrorAlert(p: {
   if (!p.error) {
     return null
   }
+  if (p.error === LARK_SETUP_ERR.appAlreadyLinked || p.error === LARK_SETUP_ERR.appAlreadyBound) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t(
+          'bots.lark.error.appAlreadyLinked',
+          'This App ID is already linked on this host. To move it or change its platform, remove it from its current Bot’s Connectors page, then try again.'
+        )}
+      </p>
+    )
+  }
   return (
     <p role="alert" className="text-sm text-destructive">
       {p.error === LARK_SETUP_ERR.invalidCredentials
@@ -45,17 +54,23 @@ export function LarkErrorAlert(p: {
             'Those credentials were not accepted by {{service}}. Check the App ID, App Secret, and region.',
             p
           )
-        : p.error === LARK_SETUP_ERR.denied
+        : p.error === LARK_SETUP_ERR.endpointUnverified
           ? t(
-              'bots.lark.error.denied',
-              'Sign-in was cancelled in {{service}}. Scan again or set up manually.',
+              'bots.lark.error.endpointUnverified',
+              'Could not verify the long connection in {{service}}. Select the platform where the app was created, enable long connections for events, then try again.',
               p
             )
-          : t(
-              'bots.lark.error.generic',
-              'Could not connect to {{service}}. Try again or set up manually.',
-              p
-            )}
+          : p.error === LARK_SETUP_ERR.denied
+            ? t(
+                'bots.lark.error.denied',
+                'Sign-in was cancelled in {{service}}. Scan again or set up manually.',
+                p
+              )
+            : t(
+                'bots.lark.error.generic',
+                'Could not connect to {{service}}. Try again or set up manually.',
+                p
+              )}
     </p>
   )
 }
@@ -132,7 +147,6 @@ export function LarkRegionAndQrSteps(
   }
 ): React.JSX.Element {
   const t = useTranslate()
-  const canQr = larkRegionSupportsQr(p.step.region)
   const manualLabel = t('bots.lark.setup.manualShort', 'Set up manually')
   const showQrLabel = t('bots.lark.setup.showQr', 'Show QR code')
   if (p.step.kind === 'qr') {
@@ -176,11 +190,11 @@ export function LarkRegionAndQrSteps(
         inactive={dead}
         lead={t(
           'bots.lark.setup.scanLead',
-          'Scan with the {{service}} app, or open it in your browser.',
+          'Scan with the {{service}} app, then choose an existing bot or create a new one.',
           p
         )}
         status={status}
-        alternative={{ label: manualLabel, onClick: p.onManual }}
+        alternative={{ label: manualLabel, onClick: p.onManual, placement: 'footer' }}
         activeLink={dead ? '' : qrUrl}
         openLabel={t('bots.lark.setup.openInBrowser', 'Open in browser')}
         onOpenLink={openAppHttpLink}
@@ -200,33 +214,21 @@ export function LarkRegionAndQrSteps(
       </div>
       <LarkErrorAlert error={p.step.error} service={p.service} />
       <DialogFooter className="items-center">
-        {canQr && (
-          <Button variant="link-muted" size="inlineText" className="mr-auto" onClick={p.onManual}>
-            {manualLabel}
-          </Button>
-        )}
+        <Button
+          variant="link-muted"
+          size="inlineText"
+          className="mr-auto"
+          disabled={p.busy}
+          onClick={p.onManual}
+        >
+          {manualLabel}
+        </Button>
         <Button variant="ghost" onClick={p.onClose}>
           {t('bots.discord.setup.close', 'Close')}
         </Button>
-        <Button disabled={canQr && p.busy} onClick={canQr ? p.onShowQr : p.onManual}>
-          <span className="inline-grid items-center justify-items-center">
-            <span
-              className={cn(
-                'col-start-1 row-start-1 inline-flex items-center gap-2',
-                !canQr && 'invisible'
-              )}
-              aria-hidden={!canQr || undefined}
-            >
-              {canQr && p.busy && <Loader2 className="size-3.5 animate-spin" />}
-              {showQrLabel}
-            </span>
-            <span
-              className={cn('col-start-1 row-start-1', canQr && 'invisible')}
-              aria-hidden={canQr || undefined}
-            >
-              {manualLabel}
-            </span>
-          </span>
+        <Button disabled={p.busy} onClick={p.onShowQr}>
+          {p.busy && <Loader2 className="size-3.5 animate-spin" />}
+          {showQrLabel}
         </Button>
       </DialogFooter>
     </div>

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  LARK_GROUP_MSG_SCOPE,
-  LARK_SETUP_TENANT_SCOPES,
-  larkEndpoints,
-  larkPermissionsImportJson
-} from './connector-bot-lark-contract'
+import { larkEndpoints } from './connector-bot-lark-contract'
 import { BotSchema, botLarkApps } from './bot-types'
 import { stampBotLinkOwners } from './bot-link-owners'
 import { applyBotUpdates } from './rpc-contract/bots-params'
@@ -36,28 +31,19 @@ describe('Feishu / Lark contracts and bot schema', () => {
       region: 'feishu',
       openApiBaseUrl: 'https://open.feishu.cn',
       accountsBaseUrl: 'https://accounts.feishu.cn',
+      appLinkBaseUrl: 'https://applink.feishu.cn',
       consoleUrl: 'https://open.feishu.cn/app',
-      adminConsoleUrl: 'https://feishu.cn/admin'
+      adminConsoleUrl: 'https://feishu.cn/admin',
+      messengerUrl: 'https://www.feishu.cn/messenger/'
     })
     expect(larkEndpoints('lark')).toEqual({
       region: 'lark',
       openApiBaseUrl: 'https://open.larksuite.com',
       accountsBaseUrl: 'https://accounts.larksuite.com',
+      appLinkBaseUrl: 'https://applink.larksuite.com',
       consoleUrl: 'https://open.larksuite.com/app',
-      adminConsoleUrl: 'https://www.larksuite.com/admin'
-    })
-  })
-
-  it('includes im:message.group_msg in setup scopes and manual import JSON without extra tenant or contact scopes', () => {
-    expect(LARK_SETUP_TENANT_SCOPES).toContain(LARK_GROUP_MSG_SCOPE)
-    expect(LARK_SETUP_TENANT_SCOPES).not.toContain('tenant:tenant:readonly')
-    expect(LARK_SETUP_TENANT_SCOPES).not.toContain('contact:user.base:readonly')
-    const parsed: unknown = JSON.parse(larkPermissionsImportJson())
-    expect(parsed).toEqual({
-      scopes: {
-        tenant: [...LARK_SETUP_TENANT_SCOPES],
-        user: []
-      }
+      adminConsoleUrl: 'https://www.larksuite.com/admin',
+      messengerUrl: 'https://www.larksuite.com/messenger/'
     })
   })
 

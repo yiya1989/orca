@@ -21,6 +21,7 @@ import {
   pollManualFinish
 } from './BotLarkManualFinishStep'
 import { LarkManualStep } from './BotLarkManualStep'
+import { probeApproval, type PendingApprovalStep } from './lark-setup-approval'
 import {
   LarkPendingAdminStep,
   LarkPendingEnableStep,
@@ -48,45 +49,6 @@ async function withBusy<T>(setBusy: (busy: boolean) => void, fn: () => Promise<T
     return await fn()
   } finally {
     setBusy(false)
-  }
-}
-
-type PendingApprovalStep = Extract<LarkSetupStep, { kind: 'pending-admin' | 'pending-enable' }>
-
-async function probeApproval(
-  hostId: Bot['hostId'],
-  step: PendingApprovalStep,
-  dispatch: React.Dispatch<Parameters<typeof reduceLarkSetupStep>[1]>,
-  showError: boolean,
-  stateRef: React.RefObject<{ seq: number; inFlight: boolean }>
-): Promise<void> {
-  if (!showError && stateRef.current.inFlight) {
-    return
-  }
-  const seq = ++stateRef.current.seq
-  stateRef.current.inFlight = true
-  try {
-    const res = await botLarkCalls(hostId).checkApproval({ appId: step.app.appId })
-    if (stateRef.current.seq !== seq) {
-      return
-    }
-    if (!res.ok) {
-      if (showError) {
-        dispatch({ type: 'error', error: res.error })
-      }
-      return
-    }
-    const { status, groupMsgStatus, appEnabled } = res.value
-    const shown = step.kind === 'pending-enable' ? 'pending_enable' : 'pending_admin'
-    if (status !== 'auth_error' && status !== shown) {
-      void refreshBotLark(hostId)
-      const app = { ...step.app, groupMsgStatus, ...(appEnabled !== undefined && { appEnabled }) }
-      dispatch({ type: status, app })
-    }
-  } finally {
-    if (stateRef.current.seq === seq) {
-      stateRef.current.inFlight = false
-    }
   }
 }
 
@@ -224,9 +186,19 @@ export function BotLarkSetupDialog(p: {
       if (
         v.status === 'connected' ||
         v.status === 'pending_admin' ||
-        v.status === 'pending_enable'
+        v.status === 'pending_enable' ||
+        v.status === 'pairing_needed'
       ) {
         void refreshBotLark(bot.hostId)
+        if (v.status === 'pairing_needed') {
+          return dispatch({
+            type: 'manual_connected',
+            app: v.app,
+            connectedAt: Date.now(),
+            pairingCode: v.pairingCode,
+            qr: true
+          })
+        }
         return dispatch({ type: v.status, app: v.app })
       }
       dispatch(
@@ -397,7 +369,7 @@ export function BotLarkSetupDialog(p: {
           replaceAppId={replaceAppId}
           onPickRegion={pickRegion}
           onConnect={(id, sec) => void onManualConnect(id, sec)}
-          onUseQr={() => dispatch({ type: 'open_region' })}
+          onUseQr={() => void startQr(step.region)}
         />
       ) : (
         <LarkManualFinishStep {...common} step={step} />

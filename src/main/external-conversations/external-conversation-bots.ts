@@ -54,7 +54,7 @@ export async function botChatFor(
   bots: ConversationBots | undefined,
   key: ConversationKey,
   bot: ExternalConversationBot,
-  message: Pick<ConversationOpener, 'asker' | 'memorySource'> &
+  message: Pick<ConversationOpener, 'asker' | 'memorySource' | 'conversationName'> &
     Pick<ConnectorMessage, 'choice'> & { deliveryId?: string },
   signal?: AbortSignal
 ): Promise<LinkableChat | Delivery> {

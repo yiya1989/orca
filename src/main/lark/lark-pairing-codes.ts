@@ -7,7 +7,7 @@ export const MAX_PAIRING_ATTEMPTS_PER_CODE = 10
 export const MAX_PAIRING_CODES_PER_HOUR = 3
 const MINT_WINDOW_MS = 60 * 60 * 1_000
 // Only a message shaped like the shown command is a guess; an ordinary DM never counts.
-const PAIRING_COMMAND = /^pair\s+(\d+)$/i
+const PAIRING_COMMAND = /^Orca pair (\d{6})$/
 
 type AppPairing = {
   code?: { value: string; expiresAt: number; attempts: number }

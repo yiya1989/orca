@@ -86,6 +86,17 @@ export function larkCardFace(app: BotLarkApp, view: BotLarkView): LarkCardFace {
         name: ownerName
       })
     : live.botName || app.botName || live.tenantName || app.tenantName || app.appId
+  if (!live.ownerOpenId || live.ownerConfirmed === false) {
+    return {
+      kind: 'pairing-needed',
+      description: desc,
+      status: {
+        label: translate('bots.lark.connection.pairingNeeded', 'Pairing needed'),
+        tone: 'attention'
+      },
+      live
+    }
+  }
   if (live.wsState === 'failed') {
     if (live.wsFailureReason === 'auth_error') {
       return {
@@ -124,17 +135,6 @@ export function larkCardFace(app: BotLarkApp, view: BotLarkView): LarkCardFace {
       kind: 'reconnecting',
       description: desc,
       status: connectorReconnectingStatus(),
-      live
-    }
-  }
-  if (!live.ownerOpenId) {
-    return {
-      kind: 'pairing-needed',
-      description: desc,
-      status: {
-        label: translate('bots.lark.connection.pairingNeeded', 'Pairing needed'),
-        tone: 'attention'
-      },
       live
     }
   }

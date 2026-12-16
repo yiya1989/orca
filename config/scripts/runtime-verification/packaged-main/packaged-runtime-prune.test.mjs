@@ -93,6 +93,32 @@ describe('packaged runtime node_modules prune', () => {
     ])
   })
 
+  it('ignores JSDoc and code strings while detecting a deleted runtime import', () => {
+    resourcesDir = realpathSync(mkdtempSync(join(tmpdir(), 'orca-runtime-prune-')))
+    const nodeModulesDir = join(resourcesDir, 'node_modules')
+    const packageDir = join(nodeModulesDir, 'channel')
+    mkdirSync(packageDir, { recursive: true })
+    writeFileSync(join(packageDir, 'package.json'), '{"name":"channel","main":"index.js"}')
+    writeFileSync(
+      join(packageDir, 'index.js'),
+      [
+        "/** @type {import('./list.d.ts').List} */",
+        'const generated = "require(\'./generated.js\')"',
+        "require('./runtime.js')"
+      ].join('\n')
+    )
+    for (const file of ['list.d.ts', 'generated.js', 'runtime.js']) {
+      writeFileSync(join(packageDir, file), '')
+    }
+    const pathsBeforePrune = snapshotRuntimeModulePaths(nodeModulesDir)
+    for (const file of ['list.d.ts', 'generated.js', 'runtime.js']) {
+      rmSync(join(packageDir, file))
+    }
+    expect(prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune)).toEqual([
+      'channel/index.js -> ./runtime.js'
+    ])
+  })
+
   it('preserves node-pty build/Debug and Unix prebuilds unless build/Release is verified for the target arch', () => {
     const makeElf64 = (type, machine) => {
       const buf = Buffer.alloc(20)

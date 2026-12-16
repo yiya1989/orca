@@ -129,7 +129,7 @@ describe('lark-register-client', () => {
     expect(qrUrl.searchParams.get('tp')).toBe('sdk')
     expect(qrUrl.searchParams.get('name')).toBe('Scout')
     expect(qrUrl.searchParams.get('desc')).toBe('Ask Scout from Lark.')
-    expect(qrUrl.searchParams.get('createOnly')).toBe('true')
+    expect(qrUrl.searchParams.get('createOnly')).toBe('false')
     expect(qrUrl.searchParams.get('avatar')).toBeNull()
 
     const rawAddons = qrUrl.searchParams.get('addons') ?? ''

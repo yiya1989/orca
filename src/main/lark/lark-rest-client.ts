@@ -2,7 +2,6 @@
 import { randomUUID } from 'node:crypto'
 import type { LarkGroupMsgStatus, LarkRegion } from '../../shared/connector-bot-lark-contract'
 import {
-  asLarkNumber,
   asLarkRecord,
   asLarkString,
   LarkHttpTransport,
@@ -11,6 +10,7 @@ import {
   type LarkRestClientOptions
 } from './lark-http-transport'
 import { probeLarkAccess } from './lark-probe-error'
+import { LARK_BOT_INFO_PATH, parseLarkBotInfo } from './lark-http-response'
 
 export {
   isLarkAuthError,
@@ -110,13 +110,7 @@ export class LarkRestClient {
   }
 
   async getBotInfo(): Promise<LarkBotInfo> {
-    const raw = await this.transport.authedJson('GET', '/open-apis/bot/v3/info')
-    const bot = asLarkRecord(raw.bot) ?? asLarkRecord(asLarkRecord(raw.data)?.bot) ?? raw
-    return {
-      openId: asLarkString(bot.open_id) ?? '',
-      appName: asLarkString(bot.app_name) ?? '',
-      activateStatus: asLarkNumber(bot.activate_status) ?? 0
-    }
+    return parseLarkBotInfo(await this.transport.authedJson('GET', LARK_BOT_INFO_PATH))
   }
 
   async sendMessage(input: {

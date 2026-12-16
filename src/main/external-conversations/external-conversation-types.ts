@@ -20,6 +20,7 @@ export type ConversationOpener = {
   key: ConversationKey
   asker?: ConnectorAsker
   memorySource?: string
+  conversationName?: string
 }
 
 export type ConversationPane = {
@@ -149,6 +150,7 @@ export type ConnectorStartInput = Pick<
   agent: string
   target: ExternalConversationBot
   prompt: string
+  conversationName?: string
 }
 
 export type ConversationStart = { conversation: ConversationKey; initial: Delivery }

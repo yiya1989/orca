@@ -121,7 +121,8 @@ async function buildLarkRegistrationUrl(
     callbacks: { items: [...LARK_CALLBACKS] }
   })
   url.searchParams.set('addons', encodedAddons)
-  url.searchParams.set('createOnly', 'true')
+  // The platform offers both existing apps and creation; it has no existing-only option.
+  url.searchParams.set('createOnly', 'false')
   return url.toString()
 }
 

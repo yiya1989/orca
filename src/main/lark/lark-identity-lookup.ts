@@ -60,6 +60,7 @@ export async function completeLarkOwnerPairing(
     app.appId,
     {
       ownerOpenId,
+      ownerConfirmed: true,
       ...(probe && probe.status !== 'auth_error'
         ? {
             groupMsgStatus: probe.groupMsgStatus,
@@ -74,7 +75,8 @@ export async function completeLarkOwnerPairing(
       existing.botId === app.botId &&
       existing.appSecret === app.appSecret &&
       existing.region === app.region &&
-      !existing.ownerOpenId
+      existing.ownerConfirmed !== true &&
+      (!existing.ownerOpenId || existing.ownerOpenId === ownerOpenId)
   )
   // App was disconnected, replaced, or already paired while probing: skip confirmation and agent update.
   if (!updated) {

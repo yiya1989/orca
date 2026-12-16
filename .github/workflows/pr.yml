@@ -837,6 +837,36 @@ jobs:
         with:
           native-runtime: node
 
+      # Forks may not mirror release tags. Both crossing checks need the same official snapshot.
+      - name: Fetch official release baseline for forks
+        if: github.repository != 'stablyai/orca'
+        shell: bash
+        run: |
+          upstream=https://github.com/stablyai/orca
+          tags="$(git ls-remote --refs --tags "$upstream" 'v[0-9]*')"
+          release_ref="$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { selectLatestStableReleaseTag } from "./config/scripts/release/versioning/stable-release-tags.mjs";
+            const refs = readFileSync(0, "utf8").trim().split("\n").map(line => line.split("\t")[1] ?? "");
+            const tag = selectLatestStableReleaseTag(refs.map(ref => ref.replace(/^refs\/tags\//, "")));
+            if (!tag) throw new Error("No official stable desktop release tag found");
+            console.log(`refs/tags/${tag}`);
+          ' <<< "$tags")"
+          # Fetch the full snapshot without making the PR checkout shallow.
+          release_repo="$(mktemp -d "$RUNNER_TEMP/orca-release.XXXXXX")"
+          git init --bare --quiet "$release_repo"
+          # The workspace identity and layout journeys also use pinned releases.
+          fixture_refs=(refs/tags/v1.4.199 refs/tags/v1.4.304)
+          git -C "$release_repo" fetch --no-tags --depth=1 "$upstream" "$release_ref:refs/orca-ci/latest-release" \
+            "${fixture_refs[0]}:${fixture_refs[0]}" "${fixture_refs[1]}:${fixture_refs[1]}"
+          baseline="$(git -C "$release_repo" rev-parse 'refs/orca-ci/latest-release^{commit}')"
+          # The test runner clears inherited Git environment overrides.
+          printf '%s\n' "$release_repo/objects" >> "$(git rev-parse --git-path objects/info/alternates)"
+          for ref in "${fixture_refs[@]}"; do
+            git update-ref "$ref" "$(git -C "$release_repo" rev-parse "$ref")"
+          done
+          printf 'ORCA_CROSS_VERSION_BASELINE_REF=%s\n' "$baseline" >> "$GITHUB_ENV"
+
       # R1: an upgrade from the newest release must adopt its live terminal daemon.
       - name: Daemon protocol crossing against newest release
         run: pnpm run check:daemon-protocol-crossing
@@ -943,15 +973,38 @@ jobs:
       - name: Build native components
         id: linux-native
         background: true
+        shell: bash
         env:
           CACHE_HIT: ${{ steps.linux-native-restore.outputs.cache-hit }}
         run: |
-          if [ "$CACHE_HIT" != true ]; then
-            node --input-type=module -e "import { spawnSync } from 'node:child_process';
-            import { linuxNativeToolchainImage } from './config/scripts/native-build/linux/build-wayland-clipboard.mjs';
-            linuxNativeToolchainImage(process.cwd(), (args) => { if (spawnSync('docker', args, { stdio: 'inherit' }).status !== 0) process.exit(1) })"
+          build_native_components() {
+            if [ "$CACHE_HIT" != true ]; then
+              echo "Building the Ubuntu 20.04 native toolchain image."
+              node --input-type=module -e "import { spawnSync } from 'node:child_process';
+              import { linuxNativeToolchainImage } from './config/scripts/native-build/linux/build-wayland-clipboard.mjs';
+              linuxNativeToolchainImage(process.cwd(), (args) => {
+                const result = spawnSync('docker', args, { stdio: 'inherit' })
+                if (result.error) throw result.error
+                if (result.status !== 0) process.exit(result.status ?? 1)
+              })" || return $?
+            fi
+            echo "Building and validating the Linux native helpers."
+            bash .github/actions/prepare-wayland-clipboard/build-or-validate.sh
+          }
+          log=$(mktemp)
+          trap 'rm -f -- "$log"' EXIT
+          if build_native_components 2>&1 | tee "$log"; then
+            exit 0
+          else
+            exit_status=$?
           fi
-          bash .github/actions/prepare-wayland-clipboard/build-or-validate.sh
+          # Surface the failing build output on the check, even without access to the full job log.
+          details=$(tail -n 12 "$log" | tail -c 3000)
+          details=${details//%/%25}
+          details=${details//$'\r'/%0D}
+          details=${details//$'\n'/%0A}
+          echo "::error title=Linux native build failed::$details"
+          exit "$exit_status"
 
       # Why here: electron-builder's beforePack requires out/mobile-web, and the bundle
       # build resolves React Native and Expo from mobile/node_modules.

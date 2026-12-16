@@ -1,36 +1,33 @@
-import React, { Suspense, useMemo, useState } from 'react'
-import { Copy, RefreshCw } from 'lucide-react'
+import React, { Suspense, useState } from 'react'
+import { Copy, Download, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { LarkIcon } from '@/components/icons/LarkIcon'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { describeClipboardWriteFailure } from '@/lib/clipboard/clipboard-write-failure'
 import { refreshBotHost } from '@/lib/bot-catalog'
 import { botLarkCalls } from '@/lib/bot-lark-calls'
+import { useBotFeishu } from '@/lib/bot-lark-management'
+import { LarkConnectionDetails, type LarkConnectionDetailsParts } from './LarkConnectionDetails'
 import { refreshBotLark, useBotLark } from '@/lib/bot-lark-state'
-import { larkMembersOf, type Bot, type BotLarkApp } from '../../../../../shared/bot-types'
-import { CONNECTOR_CLIENT_LIMITS } from '../../../../../shared/connectors/connector-cloud-contract'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import type { Bot, BotLarkApp } from '../../../../../shared/bot-types'
 import { AttentionDot } from '../AttentionDot'
 import { copyConnectorDiagnostics } from '../bot-connector-diagnostics-copy'
-import { BotConnectorSection } from '../bot-connector-people'
 import type { BotConnectorTitle } from '../bot-connector-titles'
 import { BotConnectorRow } from '../BotConnectorRow'
 import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '../BotHowToAsk'
 import { botErrorMessage } from '../bot-presentation'
-import { BotWhoCanAskInsetList } from '../BotWhoCanAskInsetList'
-import type { BotWhoCanAskService } from '../BotWhoCanAskList'
+import { LarkCardHelp } from './LarkCardHelp'
+import { useLarkWhoCanAsk } from './use-lark-who-can-ask'
 import { useBotComputerLabel } from '../use-bot-host-label'
 import { CopyFieldRow } from './BotLarkSetupSteps'
 import { larkCardFace } from './bot-lark-card-face'
 import {
   formatLarkPairingCommand,
   larkAdminApprovalUrl,
-  larkAppDisplayName,
-  larkAppSettingsUrl
+  larkAppDisplayName
 } from './lark-setup-step'
 
 const BotLarkSetupDialog = lazyWithRetry(() =>
@@ -72,9 +69,12 @@ export function BotLarkCard(p: {
   const confirm = useConfirmationDialog()
   const view = useBotLark(bot.hostId)
   const face = larkCardFace(app, view)
+  const enhanced = useBotFeishu(bot)
+  const extension = enhanced?.ok
+    ? enhanced.connections.find((entry) => entry.appId === app.appId)
+    : undefined
   const [checkingApproval, setCheckingApproval] = useState(false)
   const [updatingCredentials, setUpdatingCredentials] = useState(false)
-  const isLocal = bot.hostId === LOCAL_EXECUTION_HOST_ID
   const hostLabel = useBotComputerLabel(bot.hostId) ?? t('bots.host.thisComputer', 'this computer')
   const service =
     app.region === 'feishu'
@@ -82,70 +82,7 @@ export function BotLarkCard(p: {
       : t('bots.lark.service.lark', 'Lark')
   const place = face.live?.tenantName || app.tenantName || service
 
-  const people = useMemo((): BotWhoCanAskService => {
-    const ownerId = face.live?.ownerOpenId ?? app.ownerOpenId ?? null
-    const ownerName = face.live?.ownerName ?? app.ownerName ?? null
-    return {
-      listed: (members) => larkMembersOf(members, app.appId),
-      stamp: { source: 'lark', workspaceId: app.appId },
-      max: CONNECTOR_CLIENT_LIMITS.maxBotWorkspaceMembers,
-      search: async (query) => {
-        const res = await botLarkCalls(bot.hostId).people({ appId: app.appId, query })
-        if (!res.ok) {
-          return res
-        }
-        return {
-          ok: true,
-          value: {
-            members: res.value.people.map((p) => ({ id: p.openId, name: p.name || p.openId })),
-            complete: true
-          }
-        }
-      },
-      errorMessage: () =>
-        t('bots.lark.whoCanAsk.loadFailed', 'Could not load people from {{service}}. Try again.', {
-          service
-        }),
-      searchPlaceholder: t('bots.lark.whoCanAsk.searchIn', 'Search people in {{org}}', {
-        org: place
-      }),
-      peopleHeading: t('bots.lark.whoCanAsk.peopleIn', 'People in {{org}}', { org: place }),
-      addLabel: t('bots.whoCanAsk.addPeople', 'Add people'),
-      noMatch: (query) => ({
-        title: t('bots.lark.whoCanAsk.noMatch', 'No person matching “{{query}}”', { query }),
-        detail: t(
-          'bots.lark.whoCanAsk.noMatchDetail',
-          'People {{name}} has seen in {{org}} appear here.',
-          { name: bot.name, org: place }
-        )
-      }),
-      ownerId,
-      ownerName,
-      kind: 'lark',
-      connector: service,
-      workspace: place,
-      outsiders: t(
-        'bots.lark.whoCanAsk.outsiders',
-        'Everyone else in {{org}} is told that only the owner or invited people can ask.',
-        { org: place }
-      ),
-      notYet: t('bots.lark.whoCanAsk.notYet', 'Reconnect {{service}} to add people from {{org}}.', {
-        service,
-        org: place
-      }),
-      accessRequests: null
-    }
-  }, [
-    app.appId,
-    app.ownerName,
-    app.ownerOpenId,
-    bot.hostId,
-    bot.name,
-    face.live,
-    place,
-    service,
-    t
-  ])
+  const people = useLarkWhoCanAsk(bot, app)
 
   const copyAdminApprovalLink = async (): Promise<void> => {
     try {
@@ -309,7 +246,7 @@ export function BotLarkCard(p: {
       >
         <CopyFieldRow text={larkAdminApprovalUrl(app.region, app.appId)} label={adminCopyLabel} />
       </LarkCardCallout>
-    ) : pairingCode ? (
+    ) : face.kind === 'pairing-needed' ? (
       <LarkCardCallout
         title={t('bots.lark.connection.pairingNeeded', 'Pairing needed')}
         spaced
@@ -324,14 +261,25 @@ export function BotLarkCard(p: {
           </Button>
         }
       >
-        <CopyFieldRow
-          text={formatLarkPairingCommand(pairingCode)}
-          label={t('bots.lark.manual.copyPairingCode', 'Copy pairing message')}
-        />
+        {pairingCode ? (
+          <CopyFieldRow
+            text={formatLarkPairingCommand(pairingCode)}
+            label={t('bots.lark.manual.copyPairingCode', 'Copy pairing message')}
+          />
+        ) : null}
+        {face.live?.wsState === 'failed' ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'bots.lark.connection.pairingConnectionUnavailable',
+              'Pairing cannot complete while the connection is down. Check that this app was created in {{service}} and that long connections are enabled.',
+              { service }
+            )}
+          </p>
+        ) : null}
       </LarkCardCallout>
     ) : null
 
-  return (
+  const render = (parts?: LarkConnectionDetailsParts): React.JSX.Element => (
     <BotConnectorRow
       connector={LARK}
       name={title ?? service}
@@ -343,56 +291,44 @@ export function BotLarkCard(p: {
       people={people}
       defaultOpen={defaultOpen}
       lead={lead}
-      extra={
-        isPendingAdmin
+      extra={[
+        ...(isPendingAdmin
           ? [
               {
-                key: 'copy-admin-link',
                 label: adminCopyLabel,
                 icon: <Copy />,
-                onClick: () => void copyAdminApprovalLink()
+                onSelect: () => void copyAdminApprovalLink()
               },
               {
-                key: 'check-again',
                 label: checkAgainLabel,
                 icon: <RefreshCw />,
                 disabled: checkingApproval,
-                onClick: () => void checkApproval()
+                onSelect: () => void checkApproval()
               }
             ]
-          : null
-      }
-      link={{
-        label: t('bots.lark.connection.appSettings', '{{service}} app settings', { service }),
-        onClick: () => openAppHttpLink(larkAppSettingsUrl(app.region, app.appId))
-      }}
-      update={{
-        label: t('bots.lark.connection.exportDiagnostics', 'Export diagnostics'),
-        onClick: () => void exportDiagnostics()
-      }}
+          : []),
+        ...(parts?.actions ?? []),
+        {
+          label: t('bots.lark.connection.exportDiagnostics', 'Export diagnostics'),
+          icon: <Download />,
+          onSelect: () => void exportDiagnostics()
+        }
+      ]}
       remove={{
-        label: t('bots.connector.removeFrom', 'Remove from {{place}}…', { place }),
+        label: t('bots.feishu.removeConnection', 'Remove {{service}}...', { service }),
+        icon: <X />,
         onSelect: () => void remove()
       }}
       body={
         <>
-          <BotConnectorSection title={t('bots.connector.howToAsk', 'How to ask')}>
-            <div className="mb-3 space-y-1.5 text-xs leading-5 text-muted-foreground">
-              <p>
-                <BotHowToAsk text={howToAsk} />
-              </p>
-              <p>
-                {isLocal
-                  ? t('bots.lark.connection.listensLocal', 'Listens while {{host}} is awake.', {
-                      host: hostLabel
-                    })
-                  : t('bots.lark.connection.listensServer', 'Listens while {{host}} is running.', {
-                      host: hostLabel
-                    })}
-              </p>
-            </div>
-          </BotConnectorSection>
-          <BotWhoCanAskInsetList bot={bot} service={people} />
+          {parts ? (
+            <>
+              {parts.information}
+              {parts.controls}
+            </>
+          ) : null}
+          <LarkCardHelp bot={bot} text={howToAsk} host={hostLabel} />
+          {parts?.after}
         </>
       }
     >
@@ -407,5 +343,37 @@ export function BotLarkCard(p: {
         </Suspense>
       ) : null}
     </BotConnectorRow>
+  )
+  return (
+    <LarkConnectionDetails
+      bot={bot}
+      link={
+        extension
+          ? { ...extension, name: extension.name || appName }
+          : {
+              appId: app.appId,
+              domain: app.region,
+              name: appName,
+              status:
+                face.live?.wsState === 'connected'
+                  ? 'connected'
+                  : face.live?.wsState === 'failed'
+                    ? 'failed'
+                    : 'connecting',
+              reason: null,
+              lastReceivedAt: null,
+              lastSentAt: null,
+              ownerOpenId: face.live?.ownerOpenId || app.ownerOpenId,
+              allowedUsers: [],
+              allowedUserNames:
+                app.ownerOpenId && app.ownerName ? { [app.ownerOpenId]: app.ownerName } : undefined,
+              enabledGroups: [],
+              permanentGroups: [],
+              grants: [],
+              requests: []
+            }
+      }
+      render={render}
+    />
   )
 }

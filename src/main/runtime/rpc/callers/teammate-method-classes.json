@@ -780,6 +780,7 @@
     "bots.discord.people",
     "bots.discord.setDefaultBot",
     "bots.discord.unlink",
+    "bots.feishu.configure",
     "bots.github.setDefaultBot",
     "bots.github.unlink",
     "bots.groups.create",

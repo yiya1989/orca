@@ -174,7 +174,7 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
 
     renderDialog(true)
     await openManualAndConnect()
-    expect(screen.getByText('pair 482913')).toBeTruthy()
+    expect(screen.getByText('Orca pair 482913')).toBeTruthy()
 
     // Rotated pairing code from bots.lark.state replaces the shown code before pairing completes.
     stateMock.mockResolvedValue({
@@ -184,7 +184,7 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_100)
     })
-    await waitFor(() => expect(screen.getByText('pair 918273')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Orca pair 918273')).toBeTruthy())
 
     // Completing pairing switches to the standard connected screen.
     completePairingMock.mockResolvedValue({
@@ -197,20 +197,6 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
     await waitFor(() => expect(screen.getByText('Try it in Lark')).toBeTruthy())
     expect(screen.getByRole('heading', { name: 'Scout is in Lark' })).toBeTruthy()
     expect(screen.queryByText('for Scout')).toBeNull()
-  })
-
-  it('keeps both labels in the step 1 primary button sizing grid across Feishu and Lark', () => {
-    renderDialog(true)
-    const feishuPrimary = screen.getByRole('button', { name: 'Show QR code' })
-    const hiddenManual = feishuPrimary.querySelector('[aria-hidden="true"]')
-    expect(hiddenManual?.textContent).toBe('Set up manually')
-    expect(hiddenManual?.className).toContain('invisible')
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Lark' }))
-    const larkPrimary = screen.getByRole('button', { name: 'Set up manually' })
-    const hiddenQr = larkPrimary.querySelector('[aria-hidden="true"]')
-    expect(hiddenQr?.textContent).toBe('Show QR code')
-    expect(hiddenQr?.className).toContain('invisible')
   })
 
   it('uses the Telegram-style QR layout, dims expired/cancelled codes, disables links, and retries with Get a new code', async () => {

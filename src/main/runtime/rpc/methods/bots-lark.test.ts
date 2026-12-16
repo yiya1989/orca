@@ -11,6 +11,7 @@ import { LarkCredentialStore } from '../../../lark/lark-credential-store'
 import { LarkHostService } from '../../../lark/lark-host-service'
 import { LarkRestClient } from '../../../lark/lark-rest-client'
 import { LarkStateStore } from '../../../lark/lark-state-store'
+import { setMainHttpClient } from '../../../network/http-client'
 import type { RpcContext } from '../core'
 import { ORCA_CLOUD_LARK_CONNECTOR_FLAG } from '../../../../shared/orca-profiles/orca-cloud-capabilities'
 import { createDefaultLocalOrcaProfile } from '../../../../shared/orca-profiles/orca-profiles'
@@ -76,6 +77,10 @@ describe('BOT_LARK_METHODS', () => {
   let ctx: RpcContext
 
   beforeEach(() => {
+    setMainHttpClient({
+      fetch: (url, init) => globalThis.fetch(url, init),
+      proxySession: () => null
+    })
     tmpDir = mkdtempSync(join(tmpdir(), 'orca-lark-rpc-'))
     previousSecretStore = Object.getOwnPropertyDescriptor(globalThis, SECRET_STORE_SLOT)
     setSecretStore({
@@ -134,6 +139,7 @@ describe('BOT_LARK_METHODS', () => {
   }
 
   afterEach(async () => {
+    setMainHttpClient(null)
     if (previousSecretStore) {
       Object.defineProperty(globalThis, SECRET_STORE_SLOT, previousSecretStore)
     } else {
@@ -314,7 +320,7 @@ describe('BOT_LARK_METHODS', () => {
     expect(completed).toMatchObject({
       ok: true,
       value: {
-        status: 'connected',
+        status: 'pairing_needed',
         app: {
           appId: APP_ID_QR,
           region: 'lark',
@@ -505,7 +511,7 @@ describe('BOT_LARK_METHODS', () => {
     expect(connectRes).toMatchObject({
       ok: true,
       value: {
-        status: 'pending_admin',
+        status: 'pairing_needed',
         app: {
           appId: APP_ID,
           region: 'feishu',
@@ -710,7 +716,7 @@ describe('BOT_LARK_METHODS', () => {
           chat_id: 'oc_dm_maya',
           chat_type: 'p2p',
           message_type: 'text',
-          content: JSON.stringify({ text: `pair ${connected.value?.pairingCode}` })
+          content: JSON.stringify({ text: `Orca pair ${connected.value?.pairingCode}` })
         }
       })
       await vi.waitFor(() =>

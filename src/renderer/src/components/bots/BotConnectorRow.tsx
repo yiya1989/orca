@@ -186,9 +186,9 @@ export function BotConnectorRow(props: {
       actions={{
         add,
         addAccount: props.addAccount,
-        extra: props.extra,
         link,
         update: props.update,
+        extra: props.extra,
         remove
       }}
       narrowSpans={props.body !== undefined}

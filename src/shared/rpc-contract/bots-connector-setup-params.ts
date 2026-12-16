@@ -77,7 +77,12 @@ export const BotDiscordDefaultBot = lazyZodSchema(() =>
   })
 )
 
-export const BotLarkStartQr = lazyZodSchema(() => z.object({ botId: Id, region: LarkRegionSchema }))
+export const BotLarkStartQr = lazyZodSchema(() =>
+  z.object({
+    botId: Id,
+    region: LarkRegionSchema
+  })
+)
 export const BotLarkQrSession = lazyZodSchema(() => z.object({ sessionId: Id }))
 export const BotLarkConnectManual = lazyZodSchema(() =>
   z.object({

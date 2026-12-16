@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { lazyZodSchema } from './schema/lazy-zod-schema'
+import { LARK_SETUP_TENANT_SCOPES, larkPermissionScopes } from './lark-permission-report'
 
 export const LARK_REGIONS = ['feishu', 'lark'] as const
 export type LarkRegion = (typeof LARK_REGIONS)[number]
@@ -20,8 +21,10 @@ export type LarkEndpoints = {
   region: LarkRegion
   openApiBaseUrl: string
   accountsBaseUrl: string
+  appLinkBaseUrl: string
   consoleUrl: string
   adminConsoleUrl: string
+  messengerUrl: string
 }
 
 const REGION_ENDPOINTS: Record<LarkRegion, LarkEndpoints> = {
@@ -29,15 +32,19 @@ const REGION_ENDPOINTS: Record<LarkRegion, LarkEndpoints> = {
     region: 'feishu',
     openApiBaseUrl: 'https://open.feishu.cn',
     accountsBaseUrl: 'https://accounts.feishu.cn',
+    appLinkBaseUrl: 'https://applink.feishu.cn',
     consoleUrl: 'https://open.feishu.cn/app',
-    adminConsoleUrl: 'https://feishu.cn/admin'
+    adminConsoleUrl: 'https://feishu.cn/admin',
+    messengerUrl: 'https://www.feishu.cn/messenger/'
   },
   lark: {
     region: 'lark',
     openApiBaseUrl: 'https://open.larksuite.com',
     accountsBaseUrl: 'https://accounts.larksuite.com',
+    appLinkBaseUrl: 'https://applink.larksuite.com',
     consoleUrl: 'https://open.larksuite.com/app',
-    adminConsoleUrl: 'https://www.larksuite.com/admin'
+    adminConsoleUrl: 'https://www.larksuite.com/admin',
+    messengerUrl: 'https://www.larksuite.com/messenger/'
   }
 }
 
@@ -45,22 +52,8 @@ export function larkEndpoints(region: LarkRegion): LarkEndpoints {
   return REGION_ENDPOINTS[region]
 }
 
-export const LARK_GROUP_MSG_SCOPE = 'im:message.group_msg' as const
-
-export const LARK_BASE_TENANT_SCOPES = [
-  'im:message:send_as_bot',
-  'im:message:update',
-  'im:message.p2p_msg:readonly',
-  'im:message.group_at_msg:readonly',
-  'im:message:readonly',
-  'im:message.reactions:write_only',
-  'im:resource',
-  'im:chat:read',
-  'im:chat.members:read',
-  'im:chat.members:bot_access'
-] as const
-
-export const LARK_SETUP_TENANT_SCOPES = [...LARK_BASE_TENANT_SCOPES, LARK_GROUP_MSG_SCOPE] as const
+export const LARK_GROUP_MSG_SCOPE = larkPermissionScopes.groupHistory[0]
+export { LARK_SETUP_TENANT_SCOPES } from './lark-permission-report'
 
 export const LARK_TENANT_EVENTS = [
   'im.message.receive_v1',
@@ -71,16 +64,18 @@ export const LARK_TENANT_EVENTS = [
 export const LARK_CALLBACKS = ['card.action.trigger'] as const
 
 /** JSON payload for batch-importing permissions during manual Developer Console setup. */
-export function larkPermissionsImportJson(): string {
+export function larkPermissionsImportJson(
+  scopes: readonly string[] = LARK_SETUP_TENANT_SCOPES
+): string {
   return JSON.stringify(
     {
       scopes: {
-        tenant: [...LARK_SETUP_TENANT_SCOPES],
+        tenant: [...new Set(scopes)],
         user: []
       }
     },
     null,
-    2
+    4
   )
 }
 
@@ -96,6 +91,7 @@ export type ConnectorLarkAppStatus = {
   botOpenId?: string
   tenantName?: string
   ownerOpenId?: string
+  ownerConfirmed?: boolean
   ownerName?: string
   groupMsgStatus?: LarkGroupMsgStatus
   appEnabled?: boolean
@@ -122,13 +118,14 @@ export type ConnectorLarkQrPollResult =
   | { status: 'pending'; region: LarkRegion; nextIntervalSec: number }
   | { status: 'domain_switched'; region: LarkRegion; nextIntervalSec: number }
   | { status: 'connected' | 'pending_admin' | 'pending_enable'; app: ConnectorLarkAppStatus }
+  | { status: 'pairing_needed'; app: ConnectorLarkAppStatus; pairingCode?: string }
   | { status: 'expired' }
   | { status: 'denied'; message?: string }
   | { status: 'error'; error: string; message?: string }
 
 export type ConnectorLarkManualConnectResult =
   | { status: 'connected' | 'pending_admin' | 'pending_enable'; app: ConnectorLarkAppStatus }
-  | { status: 'pairing_needed'; app: ConnectorLarkAppStatus; pairingCode: string }
+  | { status: 'pairing_needed'; app: ConnectorLarkAppStatus; pairingCode?: string }
   | { status: 'auth_error'; error: string }
 
 export type ConnectorLarkCheckApprovalResult = {

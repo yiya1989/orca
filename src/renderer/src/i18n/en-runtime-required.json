@@ -2013,6 +2013,9 @@
       "pausedMatches_other": "{{count}} paused matches"
     },
     "settingsView": {
+      "accessGroups": "{{count}} groups",
+      "accessGroups_one": "{{count}} group",
+      "accessGroups_other": "{{count}} groups",
       "memoryFiles_one": "{{count}} file",
       "memoryFiles_other": "{{count}} files",
       "youAndOthers_one": "You and {{count}} other",
