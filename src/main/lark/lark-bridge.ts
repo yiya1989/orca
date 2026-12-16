@@ -196,7 +196,7 @@ export class LarkBridge {
         agent: routed.bot.agent,
         target: { kind: 'bot', botId: routed.bot.id },
         prompt: text,
-        asker: buildConnectorAsker({ ...routed, text }),
+        asker: await buildConnectorAsker({ ...routed, text }, client),
         reply: { account: larkReplyAccount(routed.app.appId) },
         ...(images.length > 0 ? { images } : {})
       }

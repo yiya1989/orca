@@ -1,4 +1,5 @@
 import { externalConversationTitle } from '../../shared/external-conversation-title'
+import type { ConnectorAsker } from '../../shared/connector-asker-contract'
 import type {
   ExternalConversationLink,
   SlackPlace
@@ -190,7 +191,8 @@ export function writeChatLink(
   key: ConversationKey,
   chat: LinkableChat,
   /** The text that started the conversation; a relink keeps the title it already had. */
-  text?: string
+  text?: string,
+  asker?: ConnectorAsker
 ): LinkedConversation | null {
   const { worktreeId, sessionId } = chat
   const found = findLink(store, key)
@@ -199,8 +201,19 @@ export function writeChatLink(
   }
   const movedBot = Boolean(found?.link.bot && chat.bot && found.link.bot.botId !== chat.bot.botId)
   const existing = movedBot ? null : found
+  const name =
+    key.source === 'lark' && asker
+      ? asker.place.kind === 'direct_message'
+        ? asker.name
+        : asker.place.name
+      : undefined
+  const opener = text === undefined ? '' : externalConversationTitle(key.source, text)
+  const label = name?.replace(/\s+/g, ' ').trim()
   const title =
-    existing?.link.title ?? (text === undefined ? '' : externalConversationTitle(key.source, text))
+    existing?.link.title ??
+    (label
+      ? externalConversationTitle(key.source, [label, opener].filter(Boolean).join('•'))
+      : opener)
   // Sends follow the first link found, and events and replies name a chat's conversation by its pane.
   // A bot's chat is the exception: its Home chat answers whichever conversation wrote to it last.
   // A bot's own thread is new to the owner until its chat is first opened; a relink keeps that.

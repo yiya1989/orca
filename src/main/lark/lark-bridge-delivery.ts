@@ -1,4 +1,5 @@
 // Outbound Card JSON 2.0 and file delivery helpers for LarkBridge.
+import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
 import { localConnectorContextItem } from '../external-conversations/local-connector-admission'
 import { buildNoteCard, buildStatusCard, prepareAnswerDelivery, type LarkCard2 } from './lark-cards'
@@ -47,13 +48,38 @@ export function resolveLarkDeliveryTarget(
     : { appId, botName, chatId: parsed.containerId, isGroup: false }
 }
 
-export function buildConnectorAsker(routed: LarkRoutedMessage): ConnectorAsker {
+export async function buildConnectorAsker(
+  routed: LarkRoutedMessage,
+  client: LarkRestClient
+): Promise<ConnectorAsker> {
+  const chatName =
+    routed.isGroup && !routed.existingThreadId
+      ? await withTimeout(
+          client.getChatName(routed.event.chatId).catch(() => undefined),
+          400,
+          undefined
+        )
+      : undefined
+  const senderName =
+    routed.senderName ??
+    (routed.app.ownerOpenId === routed.event.senderOpenId ? routed.app.ownerName : undefined) ??
+    routed.bot.members.find(
+      (member) =>
+        member.source === 'lark' &&
+        member.workspaceId === routed.app.appId &&
+        member.id === routed.event.senderOpenId &&
+        member.name !== member.id
+    )?.name
   return {
     userId: routed.event.senderOpenId,
-    ...(routed.senderName ? { name: routed.senderName } : {}),
+    ...(senderName ? { name: senderName } : {}),
     role: routed.role,
     text: routed.text,
-    place: { kind: routed.isGroup ? 'channel' : 'direct_message', id: routed.event.chatId },
+    place: {
+      kind: routed.isGroup ? 'channel' : 'direct_message',
+      id: routed.event.chatId,
+      ...(chatName ? { name: chatName } : {})
+    },
     context: routed.teammateContext.map((line) => localConnectorContextItem(line, null))
   }
 }
